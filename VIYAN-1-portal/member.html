@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My tasks · VIYAN-1</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/img/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<nav class="nav" id="nav"></nav>
+<main class="wrap" style="padding-bottom:60px">
+  <div class="app-head">
+    <div><p class="eyebrow" id="roleLine">Team member</p><h1 id="hello">My tasks</h1></div>
+    <div class="muted" id="dateLine"></div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-t="today" aria-selected="true">Today</button>
+    <button role="tab" data-t="week" aria-selected="false">This week</button>
+    <button role="tab" data-t="overdue" aria-selected="false">Overdue</button>
+    <button role="tab" data-t="all" aria-selected="false">All weeks</button>
+    <button role="tab" data-t="profile" aria-selected="false">My profile</button>
+  </div>
+  <div id="panel"></div>
+</main>
+<script type="module" src="assets/js/member.js"></script>
+</body>
+</html>
