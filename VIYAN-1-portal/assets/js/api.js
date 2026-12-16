@@ -67,7 +67,8 @@ export async function getSession() {
   const c = await client();
   const { data: { session } } = await c.auth.getSession();
   if (!session) return null;
-  const { data: profile } = await c.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+  const { data: profile, error } = await c.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+  if (error) throw new Error("Can't read your profile: " + error.message);
   c.from("profiles").update({ last_seen: new Date().toISOString() }).eq("id", session.user.id).then(() => {});
   return { user: session.user, profile: profile || { id: session.user.id, email: session.user.email, role: "member", slot: null, full_name: "" } };
 }
@@ -168,6 +169,12 @@ export async function updateProfile(id, patch) {
 export async function inviteMember(body) {
   if (isDemo) { const d = demoLoad(); d.profiles.push({ id: "u-" + Date.now(), photo_url: "", is_public: true, ...body }); demoSave(); return; }
   const c = await client(); const { data, error } = await c.functions.invoke("invite-member", { body });
+  if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data;
+}
+// Removes the member's login, contact details and proof files. Their slot's tasks stay.
+export async function deleteMember(id) {
+  if (isDemo) { const d = demoLoad(); d.profiles = d.profiles.filter(p => p.id !== id); demoSave(); return; }
+  const c = await client(); const { data, error } = await c.functions.invoke("delete-member", { body: { id } });
   if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data;
 }
 export async function listSlots() {
