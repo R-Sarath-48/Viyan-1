@@ -204,7 +204,7 @@ function team() {
     ${people.map(p => `<tr data-id="${esc(p.id)}"><td>${isAdmin ? `<input class="inp" data-f="full_name" value="${esc(p.full_name || "")}">` : esc(p.full_name)}</td><td style="font-size:13px">${esc(p.email || "")}</td>
       <td>${isAdmin ? `<input class="inp" data-f="phone" value="${esc(p.phone || "")}" placeholder="+91…">` : esc(p.phone || "—")}</td>
       <td>${isAdmin ? `<select class="inp" data-f="slot"><option value="">— none —</option>${SLOTS.map(s => `<option value="${s.slot}"${p.slot === s.slot ? " selected" : ""}>${s.slot} · ${esc(s.subsystem)}</option>`).join("")}</select>` : esc(p.slot || "—")}</td>
-      <td>${isAdmin ? `<select class="inp" data-f="role">${["member", "coordinator", "admin"].map(r => `<option${p.role === r ? " selected" : ""}>${r}</option>`).join("")}</select>` : esc(p.role)}</td>
+      <td>${isAdmin && p.id !== me.id ? `<select class="inp" data-f="role">${["member", "coordinator", "admin"].map(r => `<option${p.role === r ? " selected" : ""}>${r}</option>`).join("")}</select>` : esc(p.role) + (p.id === me.id ? ' <span class="dim">(you)</span>' : "")}</td>
       <td>${isAdmin ? `<input type="checkbox" data-f="is_public"${p.is_public ? " checked" : ""} aria-label="Show on public page">` : (p.is_public ? "yes" : "no")}</td>
       <td style="font-size:13px">${p.last_seen ? fmtWhen(p.last_seen) : "—"}</td>${isAdmin ? `<td><button class="btn sm" data-savep>Save</button></td>` : ""}</tr>`).join("")}
     </tbody></table></div>
