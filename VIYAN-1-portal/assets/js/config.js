@@ -3,8 +3,8 @@
 //    The anon key is safe to publish: every table is protected by row-level security.
 // 2. Leave both empty to run the site in DEMO MODE (sample data kept in your browser only).
 
-export const SUPABASE_URL = "";       // e.g. "https://abcdxyz.supabase.co"
-export const SUPABASE_ANON_KEY = "";  // Project settings → API → anon public key
+export const SUPABASE_URL = "https://rcvkjnryquushdonswmj.supabase.co";       // e.g. "https://abcdxyz.supabase.co"
+export const SUPABASE_ANON_KEY = "sb_publishable_GrmGIm4eF56rD8v3EbNvRA_kd9AAegh";  // Project settings → API → anon public key
 
 // ─── Public homepage text (edit freely) ─────────────────────────────────────
 export const SITE = {
