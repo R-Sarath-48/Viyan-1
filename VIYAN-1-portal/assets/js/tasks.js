@@ -59,7 +59,10 @@ export function wireTasks(root, { getTask, me, onChange, onEdit, staff = false }
     }
     if (e.target.dataset.act === "proof" && e.target.files[0]) {
       toast("Uploading…");
-      try { Object.assign(t, await uploadProof(t, e.target.files[0], me)); toast("File attached"); onChange(); }
+      try {
+        const { _drive, ...saved } = await uploadProof(t, e.target.files[0], me); Object.assign(t, saved); toast("File attached"); onChange();
+        _drive?.then(r => { if (r?.copied) toast("Also saved to the team Google Drive"); else if (r?.configured && !r.copied && !r.skipped) toast("Saved here, but the Google Drive copy failed — an admin can retry from Admin → Google Drive"); });
+      }
       catch (err) { toast("Upload failed: " + err.message); }
     }
   });

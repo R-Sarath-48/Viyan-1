@@ -150,7 +150,10 @@ export async function uploadProof(task, file, me) {
   if (file.size > 10e6) throw new Error("Files must be under 10 MB");
   const path = `${me.id}/${task.id}-${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
   chk(await c.storage.from("proof").upload(path, file, { upsert: false }));
-  return updateTask(task.id, { proof_urls: [...(task.proof_urls || []), path] }, me);
+  const saved = await updateTask(task.id, { proof_urls: [...(task.proof_urls || []), path] }, me);
+  // Copy to the team Google Drive in the background (never blocks or fails the upload)
+  saved._drive = driveCopy({ mode: "file", task_id: task.id, path }).catch(e => ({ error: e.message }));
+  return saved;
 }
 export async function proofLink(path) {
   if (isDemo || path.startsWith("data:")) return path;
@@ -167,7 +170,7 @@ export async function updateProfile(id, patch) {
   const c = await client(); chk(await c.from("profiles").update(patch).eq("id", id));
 }
 export async function inviteMember(body) {
-  if (isDemo) { const d = demoLoad(); d.profiles.push({ id: "u-" + Date.now(), photo_url: "", is_public: true, ...body }); demoSave(); return; }
+  if (isDemo) { const { password, ...rest } = body; const d = demoLoad(); d.profiles.push({ id: "u-" + Date.now(), photo_url: "", is_public: true, ...rest }); demoSave(); return; }
   const c = await client(); const { data, error } = await c.functions.invoke("invite-member", { body });
   if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data;
 }
@@ -226,5 +229,24 @@ export async function sendAlert(body) {
     return { sent: rows.length, demo: true };
   }
   const c = await client(); const { data, error } = await c.functions.invoke("alerts", { body });
+  if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data;
+}
+
+/* ───────────────────────── GitHub (team repo) ───────────────────────── */
+// The team repo ("owner/name") is stored once in settings; every signed-in member can read it.
+export async function getTeamRepo() {
+  if (isDemo) return demoLoad().settings.github_repo || "";
+  const c = await client(); return chk(await c.rpc("team_repo")) || "";
+}
+export async function setTeamRepo(repo) {
+  if (isDemo) { const d = demoLoad(); d.settings.github_repo = repo; demoSave(); return; }
+  const c = await client(); chk(await c.rpc("set_team_repo", { repo }));
+}
+
+/* ───────────────────────── Google Drive copy ───────────────────────── */
+// mode: "file" {task_id, path} copies one upload · "sync" copies every upload not yet in Drive + writes a data snapshot · "status"
+export async function driveCopy(body) {
+  if (isDemo) return { demo: true, configured: false };
+  const c = await client(); const { data, error } = await c.functions.invoke("drive-sync", { body });
   if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data;
 }

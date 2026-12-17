@@ -1,5 +1,5 @@
 import { isDemo, getSession, signOut, listTasks, getSettings, saveSettings, listProfiles, updateProfile, inviteMember, deleteMember, listSlots, updateSlot,
-  recentUpdates, slotActivity, shiftPlan, alertLog, logAlert, sendAlert, createTask, updateTask, deleteTask, todayISO, STATUSES, DEFAULT_SETTINGS } from "./api.js";
+  recentUpdates, slotActivity, shiftPlan, alertLog, logAlert, sendAlert, createTask, updateTask, deleteTask, todayISO, STATUSES, DEFAULT_SETTINGS, driveCopy } from "./api.js";
 import { SLOTS, SUBSYSTEMS, PHASES, GATES, WEEKS, addDays } from "./roadmap.js";
 import { $, $$, esc, fmtDate, fmtWhen, isLate, isOpen, slotInfo, starfield, nav, demoBanner, toast, daysBetween, bottlenecks, fillTemplate, waNumber, statusLabel, ask } from "./ui.js";
 import { taskHTML, wireTasks } from "./tasks.js";
@@ -10,7 +10,7 @@ if (!session) { location.replace("login.html"); throw new Error("Not signed in")
 const me = session.profile;
 if (!["admin", "coordinator"].includes(me.role)) { location.replace("member.html"); throw new Error("Not staff"); }
 const isAdmin = me.role === "admin";
-nav(`${me.slot ? `<a class="btn sm" href="member.html">My tasks</a>` : ""}<a href="index.html" class="hide-sm">Homepage</a><button class="btn sm ghost" id="out">Log out</button>`);
+nav(`${me.slot ? `<a class="btn sm" href="member.html">My tasks</a>` : ""}<a class="btn sm" href="github.html">GitHub</a><a href="index.html" class="hide-sm">Homepage</a><button class="btn sm ghost" id="out">Log out</button>`);
 $("#out").onclick = async () => { await signOut(); location.href = "login.html"; };
 $("#roleLine").textContent = isAdmin ? `Admin · ${me.full_name || "Team lead"}` : `Project coordinator (co-admin) · ${me.full_name || ""}`;
 $("#dateLine").textContent = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
@@ -34,7 +34,7 @@ $("#refresh").onclick = () => load().then(() => toast("Updated"));
 const TABS = () => [
   ["overview", "Overview", new Set(flags.map(f => f.slot)).size],
   ["review", "Review queue", tasks.filter(t => t.status === "review").length],
-  ["tasks", "Tasks"], ["report", "Weekly report"], ["timeline", "Timeline"], ["team", "Team"], ["alerts", "Alerts" + (isAdmin ? " & settings" : "")],
+  ["tasks", "Tasks"], ["report", "Weekly report"], ["timeline", "Timeline"], ["team", "Team"], ["drive", "Google Drive"], ["alerts", "Alerts" + (isAdmin ? " & settings" : "")],
 ];
 
 function tiles() {
@@ -51,7 +51,7 @@ function tiles() {
 function render() {
   tiles();
   $("#tabs").innerHTML = TABS().map(([k, l, n]) => `<button role="tab" data-t="${k}" aria-selected="${tab === k}">${l}${n ? `<span class="ct">${n}</span>` : ""}</button>`).join("");
-  ({ overview, review, tasksTab, report, timeline, team, alertsTab })[{ tasks: "tasksTab", alerts: "alertsTab" }[tab] || tab]();
+  ({ overview, review, tasksTab, report, timeline, team, alertsTab, driveTab })[{ tasks: "tasksTab", alerts: "alertsTab", drive: "driveTab" }[tab] || tab]();
 }
 $("#tabs").onclick = e => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; render(); } };
 
@@ -199,7 +199,7 @@ function timeline() {
 /* ───────────── TEAM ───────────── */
 function team() {
   const unlinked = SLOTS.filter(s => !people.some(p => p.slot === s.slot));
-  $("#panel").innerHTML = `<div class="card"><h3>Team accounts</h3><p class="muted" style="margin:0 0 12px">Each account is linked to one plan slot (P1, M1 …). Tasks belong to the slot, so you can add people any time — their tasks are already waiting. Email and phone are visible only to admins.</p>
+  $("#panel").innerHTML = `<div class="card"><h3>Team accounts</h3><p class="muted" style="margin:0 0 6px">Admins (${people.filter(p => p.role === "admin").map(p => esc(p.full_name || p.email)).join(", ") || "none"}) all have the same power.</p><p class="muted" style="margin:0 0 12px">Each account is linked to one plan slot (P1, M1 …). Tasks belong to the slot, so you can add people any time — their tasks are already waiting. Email and phone are visible only to admins.</p>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>WhatsApp</th><th>Slot</th><th>Access</th><th>Public</th><th>Last seen</th>${isAdmin ? "<th>Actions</th>" : ""}</tr></thead><tbody>
     ${people.map(p => `<tr data-id="${esc(p.id)}"><td>${isAdmin ? `<input class="inp" data-f="full_name" value="${esc(p.full_name || "")}">` : esc(p.full_name)}</td><td style="font-size:13px">${esc(p.email || "")}</td>
       <td>${isAdmin ? `<input class="inp" data-f="phone" value="${esc(p.phone || "")}" placeholder="+91…">` : esc(p.phone || "—")}</td>
@@ -209,20 +209,26 @@ function team() {
       <td style="font-size:13px">${p.last_seen ? fmtWhen(p.last_seen) : "—"}</td>${isAdmin ? `<td style="white-space:nowrap"><button class="btn sm" data-savep>Save</button> ${p.id !== me.id ? `<button class="btn sm danger" data-delp>Delete</button>` : ""}</td>` : ""}</tr>`).join("")}
     </tbody></table></div>
     ${unlinked.length ? `<p class="b-warn" style="font-size:14px;margin-top:12px">Slots with nobody linked yet: ${unlinked.map(s => `${s.slot} (${esc(s.role)})`).join(", ")}</p>` : ""}</div>
-    ${isAdmin ? `<div class="card"><h3>Add a member</h3><p class="muted" style="margin:0 0 12px">They get an email invite, choose a password, and land on their own task page.</p>
+    ${isAdmin ? `<div class="card"><h3>Add a member or admin</h3><p class="muted" style="margin:0 0 12px">They get an email invite and choose a password — or set a password here so they can log in right away.</p>
       <div class="grid2"><label class="field">Full name<input id="iN"></label><label class="field">Email<input id="iE" type="email"></label><label class="field">WhatsApp number<input id="iP" inputmode="tel" placeholder="+91 98765 43210"></label>
-      <label class="field">Plan slot<select id="iS">${SLOTS.map(s => `<option value="${s.slot}"${unlinked[0]?.slot === s.slot ? " selected" : ""}>${s.slot} · ${esc(s.role)}</option>`).join("")}</select></label>
-      <label class="field">Access<select id="iR"><option value="member">Member</option><option value="coordinator">Coordinator (co-admin)</option></select></label></div>
-      <button class="btn pri" id="iGo" style="margin-top:12px">Send invite</button></div>` : ""}
+      <label class="field">Plan slot<select id="iS"><option value="">— no slot —</option>${SLOTS.map(s => `<option value="${s.slot}"${unlinked[0]?.slot === s.slot ? " selected" : ""}>${s.slot} · ${esc(s.role)}</option>`).join("")}</select></label>
+      <label class="field">Access<select id="iR"><option value="member">Member</option><option value="coordinator">Coordinator (co-admin)</option><option value="admin">Admin (same power as you)</option></select></label>
+      <label class="field">Password (optional)<input id="iW" type="password" autocomplete="new-password" placeholder="Leave empty to email an invite"></label></div>
+      <p class="muted" style="font-size:13px;margin:10px 0 0">Admins can do everything you can, including adding and removing other admins. An admin doesn't need a plan slot — choose “— no slot —”. If you set a password, share it privately and ask them to change it after first login (Log in → Forgot password).</p>
+      <button class="btn pri" id="iGo" style="margin-top:12px">Add person</button></div>` : ""}
     <div class="card"><h3>Slot names on the public page</h3><p class="muted" style="margin:0 0 12px">Shown when a slot has no linked member yet.</p><div class="grid2">${slots.map(s => `<label class="field">${s.slot} · ${esc(s.role)}<input class="inp" data-slotname="${s.slot}" value="${esc(s.default_name || "")}"${isAdmin ? "" : " disabled"}></label>`).join("")}</div>${isAdmin ? `<button class="btn" id="slotSave" style="margin-top:12px">Save slot names</button>` : ""}</div>`;
   if (!isAdmin) return;
   $$("[data-savep]").forEach(b => b.onclick = async () => {
     const tr = b.closest("tr"), patch = {}; tr.querySelectorAll("[data-f]").forEach(i => patch[i.dataset.f] = i.type === "checkbox" ? i.checked : (i.value.trim() || (i.dataset.f === "slot" ? null : "")));
     if (patch.slot && people.some(p => p.slot === patch.slot && p.id !== tr.dataset.id)) return toast(`Slot ${patch.slot} is already linked to someone else`);
+    const cur = people.find(p => p.id === tr.dataset.id);
+    if (cur.role === "admin" && patch.role && patch.role !== "admin" && people.filter(p => p.role === "admin").length <= 1) return toast("This is the last admin — make someone else admin first");
+    if (patch.role === "admin" && cur.role !== "admin" && !(await ask({ title: `Make ${cur.full_name || cur.email} an admin?`, text: "They get the same full control you have.", ok: "Make admin" }))) return;
     try { await updateProfile(tr.dataset.id, patch); Object.assign(people.find(p => p.id === tr.dataset.id), patch); toast("Saved"); render(); } catch (e) { toast("Not saved: " + e.message); }
   });
   $$("[data-delp]").forEach(b => b.onclick = async () => {
     const id = b.closest("tr").dataset.id, p = people.find(x => x.id === id);
+    if (p.role === "admin" && people.filter(x => x.role === "admin").length <= 1) return toast("This is the last admin — make someone else admin first");
     const n = tasks.filter(t => t.slot === p.slot).length;
     const ok = await ask({ title: `Delete ${p.full_name || p.email}?`, danger: true, ok: "Delete member",
       text: `This removes their login, email, phone and uploaded files. ${p.slot ? `The ${n} tasks of slot ${p.slot} stay as they are, so you can link someone new to ${p.slot}.` : ""} This can't be undone.` });
@@ -232,14 +238,51 @@ function team() {
     catch (e) { toast("Delete failed: " + e.message); b.disabled = false; }
   });
   $("#iGo").onclick = async () => {
-    const body = { full_name: $("#iN").value.trim(), email: $("#iE").value.trim(), phone: $("#iP").value.trim(), slot: $("#iS").value, role: $("#iR").value };
+    const body = { full_name: $("#iN").value.trim(), email: $("#iE").value.trim(), phone: $("#iP").value.trim(), slot: $("#iS").value || null, role: $("#iR").value, password: $("#iW").value };
     if (!body.full_name || !body.email) return toast("Name and email are required");
-    if (people.some(p => p.slot === body.slot)) return toast(`Slot ${body.slot} is already linked — unlink it first`);
+    if (body.password && body.password.length < 8) return toast("Password must be at least 8 characters");
+    if (body.slot && people.some(p => p.slot === body.slot)) return toast(`Slot ${body.slot} is already linked — unlink it first`);
+    if (people.some(p => (p.email || "").toLowerCase() === body.email.toLowerCase())) return toast(`${body.email} already has an account — change their Access in the table above`);
+    if (body.role === "admin" && !(await ask({ title: `Make ${body.full_name} an admin?`, text: "Admins have full control: tasks, settings, alerts, GitHub, Google Drive, and adding or deleting people (including you).", ok: "Yes, add admin" }))) return;
     $("#iGo").disabled = true;
-    try { await inviteMember(body); toast(isDemo ? "Demo: member added" : `Invite sent to ${body.email}`); people = await listProfiles(); render(); } catch (e) { toast("Invite failed: " + e.message); }
+    try { await inviteMember(body); toast(isDemo ? "Demo: person added" : body.password ? `Account created — ${body.email} can log in now` : `Invite sent to ${body.email}`); people = await listProfiles(); render(); } catch (e) { toast("Not added: " + e.message); }
     $("#iGo").disabled = false;
   };
   $("#slotSave").onclick = async () => { try { for (const i of $$("[data-slotname]")) await updateSlot(i.dataset.slotname, { default_name: i.value.trim() }); slots = await listSlots(); toast("Slot names saved"); } catch (e) { toast(e.message); } };
+}
+
+/* ───────────── GOOGLE DRIVE ───────────── */
+async function driveTab() {
+  const P = $("#panel");
+  P.innerHTML = `<div class="empty">Checking Google Drive…</div>`;
+  let st;
+  try { st = await driveCopy({ mode: "status" }); } catch (e) { st = { error: e.message }; }
+  if (tab !== "drive") return;
+  if (st.demo) { P.innerHTML = `<div class="empty">Demo mode — the Google Drive copy works once the site is connected to Supabase.</div>`; return; }
+  if (st.error || !st.configured) {
+    P.innerHTML = `<div class="card"><h3>Google Drive copy is not switched on yet</h3>
+      <p class="muted">${st.error ? `The server said: <span class="b-bad">${esc(st.error)}</span><br>If it says the function wasn't found, the <span class="mono">drive-sync</span> function isn't deployed yet.` : "The drive-sync function is running but has no Google keys yet."}</p>
+      <p>Once it's set up, every photo or file a member uploads is also saved in Google Drive (folder <b>VIYAN-1 Portal</b>, sorted by week and member), together with Google Sheets of all tasks, task history, team and uploads. The folder is shared with the people listed in <span class="mono">DRIVE_SHARE_WITH</span>.</p>
+      <p class="muted" style="margin-bottom:0">Setup steps: README → <b>Google Drive</b> (about 15 minutes, once).</p></div>`;
+    return;
+  }
+  const pct = st.total_files ? Math.round(st.copied_files / st.total_files * 100) : 100;
+  P.innerHTML = `<div class="card"><h3>Google Drive copy <span class="tag" style="color:var(--ok);border-color:var(--ok)">ON</span></h3>
+    <p class="muted" style="margin:0 0 14px">New uploads are copied the moment they're attached. Use <i>Sync now</i> to copy anything older and refresh the Data sheets${st.last_sync ? ` (last full sync ${fmtWhen(st.last_sync)})` : ""}.</p>
+    <div class="tiles" style="margin:0 0 14px"><div class="tile ${pct === 100 ? "ok" : "warn"}"><b>${st.copied_files}/${st.total_files}</b><span>uploads in Drive</span></div><div class="tile"><b style="font-size:16px">${esc(st.shared_with || "nobody")}</b><span>shared with (editor)</span></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn pri" href="${esc(st.folder_url)}" target="_blank" rel="noopener">Open Drive folder ↗</a><button class="btn" id="dSync">Sync now</button></div>
+    <p class="muted" id="dMsg" style="font-size:14px;margin:12px 0 0"></p></div>
+    <div class="card"><h3>What's in the folder</h3><p class="muted" style="margin:0;font-size:14px"><b>Uploads / Week NN / Slot – Name /</b> — every proof file, named with the date and task. The file's description in Drive holds the task, member, status, note and due date.<br>
+    <b>Data /</b> — Google Sheets: <i>Tasks</i> (all tasks with status, notes and links to their files), <i>Task history</i> (every status change), <i>Team</i>, <i>Uploads</i>.</p></div>`;
+  $("#dSync").onclick = async e => {
+    const b = e.target; b.disabled = true; let total = 0, r;
+    try {
+      do { $("#dMsg").textContent = `Copying… ${total} file(s) so far`; r = await driveCopy({ mode: "sync" }); total += r.copied || 0; } while (r.remaining > 0 && r.copied > 0 && tab === "drive");
+      $("#dMsg").innerHTML = `Done — ${total} file(s) copied${r.sheets_updated ? ", Data sheets refreshed" : ""}.${r.failed ? ` <span class="b-bad">${r.failed} file(s) failed: ${esc((r.errors || []).join(" · "))}</span>` : ""}`;
+      toast("Google Drive is up to date");
+    } catch (err) { $("#dMsg").innerHTML = `<span class="b-bad">Sync failed: ${esc(err.message)}</span>`; }
+    b.disabled = false;
+  };
 }
 
 /* ───────────── ALERTS & SETTINGS ───────────── */

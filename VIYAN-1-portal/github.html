@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitHub · VIYAN-1</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/img/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<nav class="nav" id="nav"></nav>
+<main class="wrap" style="padding-bottom:60px">
+  <div class="app-head">
+    <div><p class="eyebrow">Team repository</p><h1 id="repoTitle">GitHub</h1></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn sm" id="openGh" target="_blank" rel="noopener" hidden>Open on GitHub ↗</a><button class="btn sm" id="refresh" hidden>↻ Refresh</button></div>
+  </div>
+
+  <div class="card" id="connect">
+    <h3>Connect the team repo</h3>
+    <p class="muted" style="margin:0 0 12px">Paste the repository link, for example <span class="mono">https://github.com/R-Sarath-48/Viyan-1</span>. <span id="whoCan"></span></p>
+    <div class="gh-connect">
+      <label class="field" style="flex:1">Repository link<input id="repoIn" placeholder="https://github.com/owner/repo" autocomplete="off" spellcheck="false"></label>
+      <button class="btn pri" id="repoSave">Connect</button>
+    </div>
+    <details class="gh-token"><summary>Private repo or “rate limit” error? Add a GitHub token (kept only in this browser)</summary>
+      <p class="muted" style="font-size:13px;margin:8px 0">Create one at GitHub → Settings → Developer settings → Fine-grained tokens, with access to this repo only: <i>Contents</i>, <i>Issues</i>, <i>Pull requests</i>, <i>Actions</i> = read (Issues = read and write to create issues here). It is saved in this browser only and never sent to our server.</p>
+      <div class="gh-connect"><label class="field" style="flex:1">Token<input id="tokIn" type="password" placeholder="github_pat_…" autocomplete="off"></label><button class="btn" id="tokSave">Save token</button><button class="btn ghost" id="tokClear">Remove</button></div>
+    </details>
+  </div>
+
+  <div id="repoArea" hidden>
+    <div class="tiles" id="tiles"></div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="panel"></div>
+  </div>
+</main>
+<div class="modal" id="modal" hidden><div class="box" id="mbox" role="dialog" aria-modal="true"></div></div>
+<script type="module" src="assets/js/github.js"></script>
+</body>
+</html>
