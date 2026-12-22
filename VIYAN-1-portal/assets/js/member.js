@@ -1,5 +1,5 @@
-import { getSession, signOut, listTasks, getSettings, updateProfile, todayISO } from "./api.js";
-import { WEEKS, DAY_NAMES, addDays } from "./roadmap.js";
+import { getSession, signOut, listTasks, listSlots, getSettings, updateProfile, todayISO } from "./api.js";
+import { WEEKS, DAY_NAMES, addDays, applySlots } from "./roadmap.js";
 import { $, $$, esc, fmtDate, isLate, isOpen, slotInfo, starfield, nav, demoBanner, toast, daysBetween } from "./ui.js";
 import { taskHTML, wireTasks } from "./tasks.js";
 
@@ -17,6 +17,7 @@ if (!me.slot) {
   $("#tiles").remove(); $("#tabs").remove();
 } else {
   const settings = await getSettings();
+  applySlots(await listSlots().catch(() => []));
   const start = settings.start_date;
   let tasks = await listTasks({ slot: me.slot });
   const today = todayISO();

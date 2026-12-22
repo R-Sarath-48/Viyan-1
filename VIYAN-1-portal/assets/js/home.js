@@ -1,16 +1,24 @@
 import { SITE } from "./config.js";
-import { PHASES, GATES, SLOTS, addDays } from "./roadmap.js";
-import { publicProgress, publicTeam, getSession, todayISO } from "./api.js";
+import { PHASES, GATES, SLOTS, addDays, applySlots } from "./roadmap.js";
+import { publicProgress, publicTeam, listSlots, getSession, todayISO } from "./api.js";
 import { $, esc, fmtDate, daysBetween, starfield, nav, demoBanner, slotInfo } from "./ui.js";
 
 starfield(); demoBanner();
-nav(`<a class="hide-sm" href="#mission">Mission</a><a class="hide-sm" href="#trajectory">Trajectory</a><a class="hide-sm" href="#progress">Progress</a><a class="hide-sm" href="#team">Team</a><a class="btn pri sm" id="loginLink" href="login.html">Team login</a>`);
+nav(`<a class="hide-sm" href="#viyan">About</a><a class="hide-sm" href="#mission">Mission</a><a class="hide-sm" href="#trajectory">Trajectory</a><a class="hide-sm" href="#progress">Progress</a><a class="hide-sm" href="#team">Team</a><a class="btn pri sm" id="loginLink" href="login.html">Team login</a>`);
 getSession().then(s => { if (s) { const l = $("#loginLink"); l.textContent = "Open my dashboard"; l.href = ["admin", "coordinator"].includes(s.profile.role) ? "admin.html" : "member.html"; } }).catch(() => {});
 
 /* ── static text ── */
 $("#compName").textContent = SITE.competition;
 $("#satName").textContent = SITE.sat;
-$("#motto").textContent = SITE.motto;
+const ID = SITE.identity;
+$("#motto").innerHTML = `<span class="ta" lang="ta">${esc(ID.motto)}</span><span class="motto-en"><i>${esc(ID.mottoLatin)}</i> – ${esc(ID.mottoMeaning)}</span>`;
+$("#tagline").textContent = ID.tagline;
+$("#idWord").textContent = ID.word;
+$("#idMeaning").innerHTML = ID.wordMeaning.map(m => `<li>${esc(m)}</li>`).join("");
+$("#idTeam").textContent = ID.team;
+$("#idBio").innerHTML = ID.bio.map(p => `<p>${esc(p).replace(/[\u0B80-\u0BFF]+/g, w => `<span lang="ta">${w}</span>`)}</p>`).join("");
+$("#idFacts").innerHTML = [["CanSat", ID.cansat], ["Ground control station", ID.gcs], ["Telemetry packet prefix", ID.packetPrefix, "mono"]].map(([k, v, c]) => `<div><dt>${k}</dt><dd class="${c || ""}">${esc(v)}</dd></div>`).join("");
+$("#idSubs").innerHTML = ID.subsystems.map(([n, d]) => `<li><h3><span>Viyan-</span>${esc(n)}</h3><p>${esc(d)}</p></li>`).join("");
 $("#motto2").textContent = SITE.motto;
 $("#storyText").innerHTML = SITE.story.map(p => `<p>${esc(p)}</p>`).join("");
 $("#missionStmt").textContent = SITE.mission;
@@ -148,8 +156,10 @@ new IntersectionObserver((en, ob) => { if (en[0].isIntersecting && !matchMedia("
 })();
 
 /* ── team ── */
-publicTeam().then(rows => {
+Promise.all([publicTeam(), listSlots().catch(() => [])]).then(([rows, slots]) => {
+  applySlots(slots);
   const list = rows?.length ? rows : SLOTS.map(s => ({ slot: s.slot, name: s.name, role: s.role }));
+  $("#teamCount").textContent = `${list.length} members`; $("#teamHead").textContent = `${list.length} people, one CanSat`;
   $("#teamGrid").innerHTML = list.map(m => {
     const s = slotInfo(m.slot), ini = String(m.name || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
     return `<div class="tcard"><div class="avatar" style="background:${s.color}">${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="">` : esc(ini)}</div><h4>${esc(m.name)}</h4><p>${esc(m.role)}</p><p style="margin-top:8px"><span class="tag">${esc(s.subsystem || m.slot)}</span></p></div>`;

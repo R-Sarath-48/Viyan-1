@@ -2,7 +2,8 @@
 // Used to seed the database (scripts/make_seed.mjs) and for demo mode.
 // After seeding, tasks live in Supabase and are edited from the admin page.
 
-export const SLOTS = [
+// The 7 slots the 16-week plan was written for. Extra slots are added on the admin page (Team tab) and live in the database.
+export const PLAN_SLOTS = [
   { slot: "P1", name: "Coordinator", role: "Project coordinator + system design", subsystem: "Systems", color: "#c9d4ff" },
   { slot: "M1", name: "Mech A", role: "Mechanical: structure, nose cone, container", subsystem: "Mechanical", color: "#2dd4bf" },
   { slot: "M2", name: "Mech B", role: "Mechanical: parachutes, release and descent", subsystem: "Mechanical", color: "#2dd4bf" },
@@ -11,6 +12,14 @@ export const SLOTS = [
   { slot: "E3", name: "Elec C", role: "Firmware: mechanisms, cameras, steering", subsystem: "Firmware", color: "#a78bfa" },
   { slot: "C1", name: "Comms", role: "Communication: radio, antenna, ground station", subsystem: "Communication", color: "#fb923c" },
 ];
+
+// Live list used by every page: starts as the 7 plan slots, replaced by the database list with applySlots()
+export const SLOTS = PLAN_SLOTS.slice();
+const SUBSYSTEM_COLORS = { Systems: "#c9d4ff", Mechanical: "#2dd4bf", Electronics: "#60a5fa", Firmware: "#a78bfa", Communication: "#fb923c" };
+export function applySlots(rows) {
+  if (!rows?.length) return;
+  SLOTS.splice(0, SLOTS.length, ...rows.map(r => ({ slot: r.slot, name: r.default_name || r.slot, role: r.role || "", subsystem: r.subsystem || "", color: SUBSYSTEM_COLORS[r.subsystem] || "#97a3c7" })));
+}
 
 export const SUBSYSTEMS = ["Systems", "Mechanical", "Electronics", "Firmware", "Communication"];
 
@@ -181,7 +190,7 @@ export function expandTasks(start = START_DATE) {
   const rows = [];
   WEEKS.forEach(([wTitle, , goal, per], w) => {
     per.forEach(([deliv, days], i) => {
-      const s = SLOTS[i];
+      const s = PLAN_SLOTS[i];
       String(days).split("|").forEach((t, d) => {
         rows.push({ slot: s.slot, title: t, description: "", subsystem: s.subsystem, priority: d === 5 ? "high" : "medium",
           kind: "daily", week_no: w + 1, due_date: addDays(start, w * 7 + d) });

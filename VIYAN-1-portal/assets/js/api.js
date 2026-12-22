@@ -1,6 +1,6 @@
 // Data layer. Talks to Supabase when configured, otherwise runs an in-browser demo.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { SLOTS, expandTasks, addDays, START_DATE } from "./roadmap.js";
+import { SLOTS, PLAN_SLOTS, expandTasks, addDays, START_DATE } from "./roadmap.js";
 
 export const isDemo = !SUPABASE_URL || !SUPABASE_ANON_KEY;
 export const todayISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
@@ -40,7 +40,7 @@ function demoSeed() {
   const start = addDays(todayISO(), -dow - 14);
   const today = todayISO();
   const names = ["Bhuvi", "Arun", "Divya", "Karthik", "Meena", "Sarath", "Priya"];
-  const profiles = SLOTS.map((s, i) => ({ id: "u-" + s.slot, full_name: names[i], email: names[i].toLowerCase() + "@example.com",
+  const profiles = PLAN_SLOTS.map((s, i) => ({ id: "u-" + s.slot, full_name: names[i], email: names[i].toLowerCase() + "@example.com",
     phone: "98765432" + String(10 + i), slot: s.slot, role: i === 0 ? "coordinator" : "member", photo_url: "", is_public: true }));
   profiles.push({ id: "u-admin", full_name: "Team Lead", email: "lead@example.com", phone: "", slot: null, role: "admin", photo_url: "", is_public: false });
   let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
@@ -56,7 +56,7 @@ function demoSeed() {
     if (t.status !== "todo") updates.push({ id: updates.length + 1, task_id: t.id, slot: t.slot, user_id: "u-" + t.slot, new_status: t.status, note: t.note, created_at: t.status_changed_at });
     return t;
   });
-  return { start, tasks, profiles, slots: SLOTS.map(s => ({ slot: s.slot, default_name: s.name, role: s.role, subsystem: s.subsystem })),
+  return { start, tasks, profiles, slots: PLAN_SLOTS.map(s => ({ slot: s.slot, default_name: s.name, role: s.role, subsystem: s.subsystem })),
     settings: { ...DEFAULT_SETTINGS, start_date: start }, updates, alerts: [], session: null, nextId: tasks.length + 1 };
 }
 export function demoReset() { localStorage.removeItem(DKEY); demo = null; }
@@ -189,6 +189,18 @@ export async function updateSlot(slot, patch) {
   const c = await client(); chk(await c.from("team_slots").update(patch).eq("slot", slot));
 }
 
+const NEEDS_SQL = "the database isn't updated yet. Run supabase/migration-2026-12-more-members.sql in Supabase first";
+export async function createSlot(row) {
+  if (isDemo) { const d = demoLoad(); d.slots.push(row); demoSave(); return row; }
+  const c = await client(); const { data, error } = await c.from("team_slots").insert(row).select().single();
+  if (error) throw new Error(error.code === "42501" ? NEEDS_SQL : error.message); return data;
+}
+export async function deleteSlot(slot) {
+  if (isDemo) { const d = demoLoad(); d.slots = d.slots.filter(s => s.slot !== slot); demoSave(); return; }
+  const c = await client(); const { error, count } = await c.from("team_slots").delete({ count: "exact" }).eq("slot", slot);
+  if (error) throw new Error(error.message); if (!count) throw new Error(NEEDS_SQL);
+}
+
 /* ───────────────────────── settings, activity, alerts ───────────────────────── */
 export async function getSettings() {
   if (isDemo) return { ...DEFAULT_SETTINGS, ...demoLoad().settings };
@@ -209,8 +221,19 @@ export async function recentUpdates(limit = 80) {
   const c = await client();
   return chk(await c.from("task_updates").select("*, task:tasks(title, slot, kind, week_no)").order("created_at", { ascending: false }).limit(limit)).map(u => ({ ...u, slot: u.slot || u.task?.slot }));
 }
+// Delete one activity entry, or every entry when no id is given. Tasks themselves are not touched.
+export async function deleteUpdates(id) {
+  if (isDemo) {
+    const d = demoLoad(), gone = d.updates.filter(u => id == null || u.id === id); d.lastActivity ||= {};
+    gone.forEach(u => { if (!(d.lastActivity[u.slot] >= u.created_at)) d.lastActivity[u.slot] = u.created_at; });
+    d.updates = d.updates.filter(u => !gone.includes(u)); demoSave(); return;
+  }
+  const c = await client(); const q = c.from("task_updates").delete({ count: "exact" });
+  const { error, count } = await (id == null ? q.gt("id", 0) : q.eq("id", id));
+  if (error) throw new Error(error.message); if (!count) throw new Error(NEEDS_SQL);
+}
 export async function slotActivity() {
-  if (isDemo) { const out = {}; demoLoad().updates.forEach(u => { if (!out[u.slot] || u.created_at > out[u.slot]) out[u.slot] = u.created_at; }); return out; }
+  if (isDemo) { const out = { ...(demoLoad().lastActivity || {}) }; demoLoad().updates.forEach(u => { if (!out[u.slot] || u.created_at > out[u.slot]) out[u.slot] = u.created_at; }); return out; }
   const c = await client(); const rows = chk(await c.rpc("slot_activity")); return Object.fromEntries(rows.map(r => [r.slot, r.last_update]));
 }
 export async function alertLog(limit = 60) {

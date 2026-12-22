@@ -34,6 +34,7 @@ supabase/functions/invite-member/  ← add members / coordinators / admins (invi
 supabase/functions/delete-member/  ← remove an account (keeps the slot's tasks)
 supabase/functions/drive-sync/     ← copy uploads + data sheets to Google Drive
 supabase/migration-2026-12-admins-github-drive.sql  ← run once on the existing project
+supabase/migration-2026-12-more-members.sql  ← run once: more than 7 members + delete activity
 ```
 
 ## December 2026 update — apply once
@@ -41,6 +42,14 @@ supabase/migration-2026-12-admins-github-drive.sql  ← run once on the existing
 2. **Functions** (from the `VIYAN-1-portal` folder, with the Supabase CLI logged in and linked):
    `supabase functions deploy invite-member delete-member drive-sync`
 3. Push the website files to GitHub as usual.
+
+## More members and activity delete — apply once
+1. Supabase → SQL Editor → paste `supabase/migration-2026-12-more-members.sql` → Run.
+2. Push the website files. No functions need redeploying.
+
+- **Add anyone beyond the first 7:** Admin → Team → *Add a member or admin* → Plan slot **+ New slot (extra member)**. They start with no tasks; assign them in Admin → Tasks.
+- **Delete activity:** Admin → Overview → Recent activity → *Delete* or *Delete all* (admins only, permanent). Tasks aren't affected.
+- **Team identity text** on the homepage: `identity` in `assets/js/config.js`.
 
 ## Admins
 - Any number of people can be **admin**, and every admin has exactly the same power (tasks, settings, alerts, GitHub, Drive, adding/removing people — including other admins).

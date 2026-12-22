@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
@@ -20,8 +20,9 @@
     <div>
       <p class="eyebrow">CanSat · <span id="compName"></span></p>
       <h1 id="satName">VIYAN SAT-1</h1>
-      <p class="sub">Student CanSat team · 7 members · 5 subsystems</p>
+      <p class="sub">Student CanSat team · <span id="teamCount">7 members</span> · 4 subsystems</p>
       <p class="motto" id="motto"></p>
+      <p class="tagline" id="tagline"></p>
       <div class="cta">
         <a class="btn pri" href="#trajectory">Explore the flight</a>
         <a class="btn" href="#progress">See our progress</a>
@@ -34,9 +35,23 @@
   </div>
 </header>
 
+<section class="sec viyan" id="viyan">
+  <div class="wrap">
+    <div class="viyan-top">
+      <div class="viyan-word">
+        <span class="w" id="idWord" lang="ta"></span>
+        <ul id="idMeaning" aria-label="Meaning of Viyan"></ul>
+      </div>
+      <div class="viyan-bio"><h2 id="idTeam"></h2><div id="idBio"></div></div>
+    </div>
+    <ul class="viyan-subs" id="idSubs" aria-label="Subsystems"></ul>
+    <dl class="viyan-facts" id="idFacts"></dl>
+  </div>
+</section>
+
 <section class="sec" id="story">
   <div class="wrap story">
-    <div><p class="eyebrow">Motto & story</p><blockquote id="motto2"></blockquote></div>
+    <div><p class="eyebrow">Our story</p><blockquote id="motto2"></blockquote></div>
     <div id="storyText"></div>
   </div>
 </section>
@@ -93,7 +108,7 @@
 <section class="sec" id="team">
   <div class="wrap">
     <p class="eyebrow">The crew</p>
-    <h2>Seven people, five subsystems</h2>
+    <h2 id="teamHead">Seven people, one CanSat</h2>
     <p class="lead">Every subsystem has a named owner, and every owner has a partner who can step in.</p>
     <div class="team" id="teamGrid"></div>
   </div>

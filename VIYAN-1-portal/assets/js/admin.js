@@ -1,6 +1,6 @@
-import { isDemo, getSession, signOut, listTasks, getSettings, saveSettings, listProfiles, updateProfile, inviteMember, deleteMember, listSlots, updateSlot,
-  recentUpdates, slotActivity, shiftPlan, alertLog, logAlert, sendAlert, createTask, updateTask, deleteTask, todayISO, STATUSES, DEFAULT_SETTINGS, driveCopy } from "./api.js";
-import { SLOTS, SUBSYSTEMS, PHASES, GATES, WEEKS, addDays } from "./roadmap.js";
+import { isDemo, getSession, signOut, listTasks, getSettings, saveSettings, listProfiles, updateProfile, inviteMember, deleteMember, listSlots, updateSlot, createSlot, deleteSlot,
+  recentUpdates, deleteUpdates, slotActivity, shiftPlan, alertLog, logAlert, sendAlert, createTask, updateTask, deleteTask, todayISO, STATUSES, DEFAULT_SETTINGS, driveCopy } from "./api.js";
+import { SLOTS, PLAN_SLOTS, applySlots, SUBSYSTEMS, PHASES, GATES, WEEKS, addDays } from "./roadmap.js";
 import { $, $$, esc, fmtDate, fmtWhen, isLate, isOpen, slotInfo, starfield, nav, demoBanner, toast, daysBetween, bottlenecks, fillTemplate, waNumber, statusLabel, ask } from "./ui.js";
 import { taskHTML, wireTasks } from "./tasks.js";
 
@@ -25,6 +25,7 @@ const personOf = slot => people.find(p => p.slot === slot);
 async function load() {
   [tasks, people, slots, settings, activity, updates, alerts] = await Promise.all([
     listTasks(), listProfiles(), listSlots(), getSettings(), slotActivity(), recentUpdates(80), alertLog(60)]);
+  applySlots(slots);
   flags = bottlenecks(tasks, settings, activity, people);
   if (!repWeek) repWeek = curWeek();
   render();
@@ -70,6 +71,13 @@ document.addEventListener("click", async e => {
 });
 
 /* ───────────── OVERVIEW ───────────── */
+const activityHTML = () => updates.slice(0, 25).map(u => `<div style="display:flex;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px"><div style="flex:1"><span class="dim mono" style="font-size:12px">${fmtWhen(u.created_at)}</span><br><b>${esc(nameOf(u.slot))}</b> → <span class="st-${u.new_status}">${statusLabel(u.new_status)}</span> · ${esc(u.task?.title || "")}${u.note ? `<br><span class="muted">“${esc(u.note)}”</span>` : ""}</div>${isAdmin ? `<button class="btn sm danger" data-delu="${u.id}" aria-label="Delete this activity entry">Delete</button>` : ""}</div>`).join("") || `<p class="muted">No updates yet.</p>`;
+async function removeActivity(id) {
+  const all = id == null;
+  if (!(await ask({ title: all ? "Delete all recent activity?" : "Delete this activity entry?", text: `${all ? "The whole activity history, including older entries not shown here, is" : "It is"} removed permanently. Tasks, their status and notes stay as they are.`, ok: all ? "Delete all" : "Delete", danger: true }))) return;
+  try { await deleteUpdates(id); updates = await recentUpdates(80); toast(all ? "Activity cleared" : "Entry deleted"); } catch (e) { toast("Not deleted: " + e.message); }
+  if ($("#actList")) { $("#actList").innerHTML = activityHTML(); if ($("#actClear")) $("#actClear").hidden = !updates.length; }
+}
 function overview() {
   const wkN = curWeek(), icons = { overdue: "!", blocked: "■", inactive: "z", load: "≡" };
   const rows = SLOTS.map(s => {
@@ -91,8 +99,11 @@ function overview() {
     <div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>Member</th><th style="min-width:160px">This week</th><th>Overall</th><th>Overdue</th><th>Blocked</th><th>Review</th><th>Last update</th><th>Remind</th></tr></thead><tbody>${rows}</tbody></table></div></div>
   <div class="grid2" style="margin-top:14px;align-items:start">
     <div class="card" style="margin:0"><h3>Subsystems — done so far</h3><p class="muted" style="margin:0 0 12px;font-size:13px">Tasks due up to the end of this week.</p><div class="subsys">${sub}</div></div>
-    <div class="card" style="margin:0"><h3>Recent activity</h3><div style="max-height:340px;overflow:auto">${updates.slice(0, 25).map(u => `<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:14px"><span class="dim mono" style="font-size:12px">${fmtWhen(u.created_at)}</span><br><b>${esc(nameOf(u.slot))}</b> → <span class="st-${u.new_status}">${statusLabel(u.new_status)}</span> · ${esc(u.task?.title || "")}${u.note ? `<br><span class="muted">“${esc(u.note)}”</span>` : ""}</div>`).join("") || `<p class="muted">No updates yet.</p>`}</div></div>
+    <div class="card" style="margin:0"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><h3 style="margin:0">Recent activity</h3>${isAdmin ? `<button class="btn sm danger" id="actClear"${updates.length ? "" : " hidden"}>Delete all</button>` : ""}</div><div id="actList" style="max-height:340px;overflow:auto;margin-top:6px">${activityHTML()}</div></div>
   </div>`;
+  if (!isAdmin) return;
+  $("#actClear").onclick = () => removeActivity();
+  $("#actList").onclick = e => { const b = e.target.closest("[data-delu]"); if (b) removeActivity(+b.dataset.delu); };
 }
 
 /* ───────────── REVIEW ───────────── */
@@ -197,9 +208,19 @@ function timeline() {
 }
 
 /* ───────────── TEAM ───────────── */
+// Extra slots (beyond the 7 in the plan) let the team grow to any size. Codes continue the series: M3, E4, C2 …
+const PREFIX = { Systems: "P", Mechanical: "M", Electronics: "E", Firmware: "F", Communication: "C" };
+async function addSlot(role, subsystem) {
+  const rows = await listSlots(), nums = rows.map(s => s.slot).filter(c => new RegExp(`^${PREFIX[subsystem]}\\d+$`).test(c)).map(c => +c.slice(1));
+  const code = PREFIX[subsystem] + (Math.max(0, ...nums) + 1);
+  await createSlot({ slot: code, default_name: `${subsystem} ${rows.filter(s => s.subsystem === subsystem).length + 1}`, role, subsystem, sort: Math.max(rows.length, ...rows.map(s => (s.sort ?? 0) + 1)) });
+  return code;
+}
+async function reloadSlots() { slots = await listSlots(); applySlots(slots); }
+const isExtra = slot => !PLAN_SLOTS.some(s => s.slot === slot);
 function team() {
   const unlinked = SLOTS.filter(s => !people.some(p => p.slot === s.slot));
-  $("#panel").innerHTML = `<div class="card"><h3>Team accounts</h3><p class="muted" style="margin:0 0 6px">Admins (${people.filter(p => p.role === "admin").map(p => esc(p.full_name || p.email)).join(", ") || "none"}) all have the same power.</p><p class="muted" style="margin:0 0 12px">Each account is linked to one plan slot (P1, M1 …). Tasks belong to the slot, so you can add people any time — their tasks are already waiting. Email and phone are visible only to admins.</p>
+  $("#panel").innerHTML = `<div class="card"><h3>Team accounts</h3><p class="muted" style="margin:0 0 6px">Admins (${people.filter(p => p.role === "admin").map(p => esc(p.full_name || p.email)).join(", ") || "none"}) all have the same power.</p><p class="muted" style="margin:0 0 12px">Each account is linked to one plan slot (P1, M1 …). Tasks belong to the slot. The first 7 slots already have the 16-week plan; add as many extra members as you like below, then give them tasks in the Tasks tab. Email and phone are visible only to admins.</p>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>WhatsApp</th><th>Slot</th><th>Access</th><th>Public</th><th>Last seen</th>${isAdmin ? "<th>Actions</th>" : ""}</tr></thead><tbody>
     ${people.map(p => `<tr data-id="${esc(p.id)}"><td>${isAdmin ? `<input class="inp" data-f="full_name" value="${esc(p.full_name || "")}">` : esc(p.full_name)}</td><td style="font-size:13px">${esc(p.email || "")}</td>
       <td>${isAdmin ? `<input class="inp" data-f="phone" value="${esc(p.phone || "")}" placeholder="+91…">` : esc(p.phone || "—")}</td>
@@ -211,12 +232,14 @@ function team() {
     ${unlinked.length ? `<p class="b-warn" style="font-size:14px;margin-top:12px">Slots with nobody linked yet: ${unlinked.map(s => `${s.slot} (${esc(s.role)})`).join(", ")}</p>` : ""}</div>
     ${isAdmin ? `<div class="card"><h3>Add a member or admin</h3><p class="muted" style="margin:0 0 12px">They get an email invite and choose a password — or set a password here so they can log in right away.</p>
       <div class="grid2"><label class="field">Full name<input id="iN"></label><label class="field">Email<input id="iE" type="email"></label><label class="field">WhatsApp number<input id="iP" inputmode="tel" placeholder="+91 98765 43210"></label>
-      <label class="field">Plan slot<select id="iS"><option value="">— no slot —</option>${SLOTS.map(s => `<option value="${s.slot}"${unlinked[0]?.slot === s.slot ? " selected" : ""}>${s.slot} · ${esc(s.role)}</option>`).join("")}</select></label>
+      <label class="field">Plan slot<select id="iS"><option value="+"${unlinked.length ? "" : " selected"}>+ New slot (extra member)</option><option value="">— no slot —</option>${SLOTS.filter(s => !personOf(s.slot)).map(s => `<option value="${s.slot}"${unlinked[0]?.slot === s.slot ? " selected" : ""}>${s.slot} · ${esc(s.role)}</option>`).join("")}</select></label>
+      <label class="field" data-newslot>Their role in the team<input id="iRole" placeholder="e.g. Mechanical: 3D printing"></label>
+      <label class="field" data-newslot>Subsystem<select id="iSub">${SUBSYSTEMS.map(n => `<option>${n}</option>`).join("")}</select></label>
       <label class="field">Access<select id="iR"><option value="member">Member</option><option value="coordinator">Coordinator (co-admin)</option><option value="admin">Admin (same power as you)</option></select></label>
       <label class="field">Password (optional)<input id="iW" type="password" autocomplete="new-password" placeholder="Leave empty to email an invite"></label></div>
       <p class="muted" style="font-size:13px;margin:10px 0 0">Admins can do everything you can, including adding and removing other admins. An admin doesn't need a plan slot — choose “— no slot —”. If you set a password, share it privately and ask them to change it after first login (Log in → Forgot password).</p>
       <button class="btn pri" id="iGo" style="margin-top:12px">Add person</button></div>` : ""}
-    <div class="card"><h3>Slot names on the public page</h3><p class="muted" style="margin:0 0 12px">Shown when a slot has no linked member yet.</p><div class="grid2">${slots.map(s => `<label class="field">${s.slot} · ${esc(s.role)}<input class="inp" data-slotname="${s.slot}" value="${esc(s.default_name || "")}"${isAdmin ? "" : " disabled"}></label>`).join("")}</div>${isAdmin ? `<button class="btn" id="slotSave" style="margin-top:12px">Save slot names</button>` : ""}</div>`;
+    <div class="card"><h3>Slot names on the public page</h3><p class="muted" style="margin:0 0 12px">Shown when a slot has no linked member yet.${isAdmin ? " Extra slots can be removed once nobody is linked and they have no tasks." : ""}</p><div class="grid2">${slots.map(s => `<label class="field">${s.slot} · ${esc(s.role)}<input class="inp" data-slotname="${s.slot}" value="${esc(s.default_name || "")}"${isAdmin ? "" : " disabled"}>${isAdmin && isExtra(s.slot) && !personOf(s.slot) ? `<button class="btn sm danger" data-delslot="${s.slot}" style="justify-self:start">Remove slot ${s.slot}</button>` : ""}</label>`).join("")}</div>${isAdmin ? `<button class="btn" id="slotSave" style="margin-top:12px">Save slot names</button>` : ""}</div>`;
   if (!isAdmin) return;
   $$("[data-savep]").forEach(b => b.onclick = async () => {
     const tr = b.closest("tr"), patch = {}; tr.querySelectorAll("[data-f]").forEach(i => patch[i.dataset.f] = i.type === "checkbox" ? i.checked : (i.value.trim() || (i.dataset.f === "slot" ? null : "")));
@@ -237,18 +260,32 @@ function team() {
     try { await deleteMember(id); people = people.filter(x => x.id !== id); toast(`${p.full_name || p.email} deleted — slot tasks kept`); render(); }
     catch (e) { toast("Delete failed: " + e.message); b.disabled = false; }
   });
+  const showNew = () => $$("[data-newslot]").forEach(x => x.hidden = $("#iS").value !== "+");
+  $("#iS").onchange = showNew; showNew();
+  // Access "Admin" doesn't need a slot, so don't make a new one unless it is chosen on purpose
+  $("#iR").onchange = e => { if (e.target.value === "admin" && $("#iS").value === "+") { $("#iS").value = ""; showNew(); } };
+  $$("[data-delslot]").forEach(b => b.onclick = async e => {
+    e.preventDefault(); const slot = b.dataset.delslot, n = tasks.filter(t => t.slot === slot).length;
+    if (n) return toast(`${slot} still has ${n} task(s) — reassign or delete them in the Tasks tab first`);
+    if (!(await ask({ title: `Remove slot ${slot}?`, text: "It disappears from the dashboard and the public team page.", ok: "Remove slot", danger: true }))) return;
+    try { await deleteSlot(slot); if (f.slot === slot) f.slot = ""; await reloadSlots(); toast(`Slot ${slot} removed`); render(); } catch (err) { toast("Not removed: " + err.message); }
+  });
   $("#iGo").onclick = async () => {
     const body = { full_name: $("#iN").value.trim(), email: $("#iE").value.trim(), phone: $("#iP").value.trim(), slot: $("#iS").value || null, role: $("#iR").value, password: $("#iW").value };
+    const fresh = body.slot === "+", newRole = $("#iRole").value.trim(), newSub = $("#iSub").value;
     if (!body.full_name || !body.email) return toast("Name and email are required");
+    if (fresh && !newRole) return toast("Write their role in the team");
     if (body.password && body.password.length < 8) return toast("Password must be at least 8 characters");
     if (body.slot && people.some(p => p.slot === body.slot)) return toast(`Slot ${body.slot} is already linked — unlink it first`);
     if (people.some(p => (p.email || "").toLowerCase() === body.email.toLowerCase())) return toast(`${body.email} already has an account — change their Access in the table above`);
     if (body.role === "admin" && !(await ask({ title: `Make ${body.full_name} an admin?`, text: "Admins have full control: tasks, settings, alerts, GitHub, Google Drive, and adding or deleting people (including you).", ok: "Yes, add admin" }))) return;
     $("#iGo").disabled = true;
-    try { await inviteMember(body); toast(isDemo ? "Demo: person added" : body.password ? `Account created — ${body.email} can log in now` : `Invite sent to ${body.email}`); people = await listProfiles(); render(); } catch (e) { toast("Not added: " + e.message); }
-    $("#iGo").disabled = false;
+    let made = null;
+    try { if (fresh) body.slot = made = await addSlot(newRole, newSub); await inviteMember(body); made = null; toast(isDemo ? "Demo: person added" : body.password ? `Account created — ${body.email} can log in now` : `Invite sent to ${body.email}`); people = await listProfiles(); await reloadSlots(); render(); }
+    catch (e) { toast("Not added: " + e.message); if (made) await deleteSlot(made).catch(() => {}); }
+    if ($("#iGo")) $("#iGo").disabled = false;
   };
-  $("#slotSave").onclick = async () => { try { for (const i of $$("[data-slotname]")) await updateSlot(i.dataset.slotname, { default_name: i.value.trim() }); slots = await listSlots(); toast("Slot names saved"); } catch (e) { toast(e.message); } };
+  $("#slotSave").onclick = async () => { try { for (const i of $$("[data-slotname]")) await updateSlot(i.dataset.slotname, { default_name: i.value.trim() }); await reloadSlots(); toast("Slot names saved"); } catch (e) { toast(e.message); } };
 }
 
 /* ───────────── GOOGLE DRIVE ───────────── */

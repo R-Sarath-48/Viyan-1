@@ -12,6 +12,29 @@ export const SITE = {
   sat: "VIYAN SAT-1",
   competition: "IN-SPACe CAN-7USAT 2027",
   motto: "Built to fail safe. Built to fly.",
+  // Team identity section, shown right under the hero
+  identity: {
+    team: "Team Viyan",
+    cansat: "ViyanSat-1",
+    tagline: "Exploring the Vastness of the Sky Through Precision Telemetry.",
+    word: "வியன்",
+    wordMeaning: ["the sky", "boundless vastness", "scientific wonder"],
+    bio: [
+      "Team Viyan takes its name from the classical Tamil word Viyan (வியன்), signifying the sky, boundless vastness, and scientific wonder.",
+      "Combining atmospheric engineering with precision telemetry, our mission explores, measures, and navigates the Planetary Boundary Layer — bridging classical Tamil environmental observation with modern aerospace innovation.",
+    ],
+    motto: "வியன் நோக்கி",
+    mottoLatin: "Viyan Nokki",
+    mottoMeaning: "Toward the Vast Sky",
+    gcs: "Viyan-GCS",
+    packetPrefix: "VIYAN01",
+    subsystems: [
+      ["Avionics", "Flight computer, state machine, and onboard storage"],
+      ["Atmos", "Atmospheric sensors and boundary-layer payload"],
+      ["Comm", "RF telemetry downlink/uplink and ground dashboard"],
+      ["Mech", "Chassis structure, deployment, and parachute recovery"],
+    ],
+  },
   // Draft story — replace with your team's own words.
   story: [
     "VIYAN-1 began with seven students and one question: what would it take to build a CanSat that keeps working when things go wrong?",
