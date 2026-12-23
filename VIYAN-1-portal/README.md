@@ -4,7 +4,7 @@ Project tracker for the VIYAN-1 CanSat team (IN-SPACe CAN-7USAT 2027).
 
 | Page | Who | What |
 |---|---|---|
-| `index.html` | Everyone | Emblem, motto & story, mission, interactive trajectory, overall progress, phases & gates, team |
+| `index.html` | Everyone | Emblem, motto & story, mission, interactive trajectory, team |
 | `login.html` | Team | Email + password login, forgot password, set password from invite |
 | `member.html` | Members | Today / this week / overdue / all weeks; update status, add notes, upload proof, submit weekly deliverables for review |
 | `admin.html` | Admins + coordinator | Bottlenecks, member table, review queue, task editor, weekly report (Excel/PDF), timeline, team, Google Drive, alerts & settings |

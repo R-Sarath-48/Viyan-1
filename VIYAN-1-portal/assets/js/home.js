@@ -1,10 +1,10 @@
 import { SITE } from "./config.js";
-import { PHASES, GATES, SLOTS, addDays, applySlots } from "./roadmap.js";
-import { publicProgress, publicTeam, listSlots, getSession, todayISO } from "./api.js";
-import { $, esc, fmtDate, daysBetween, starfield, nav, demoBanner, slotInfo } from "./ui.js";
+import { SLOTS, applySlots } from "./roadmap.js";
+import { publicTeam, listSlots, getSession } from "./api.js";
+import { $, esc, starfield, nav, demoBanner, slotInfo } from "./ui.js";
 
 starfield(); demoBanner();
-nav(`<a class="hide-sm" href="#viyan">About</a><a class="hide-sm" href="#mission">Mission</a><a class="hide-sm" href="#trajectory">Trajectory</a><a class="hide-sm" href="#progress">Progress</a><a class="hide-sm" href="#team">Team</a><a class="btn pri sm" id="loginLink" href="login.html">Team login</a>`);
+nav(`<a class="hide-sm" href="#viyan">About</a><a class="hide-sm" href="#mission">Mission</a><a class="hide-sm" href="#trajectory">Trajectory</a><a class="hide-sm" href="#team">Team</a><a class="btn pri sm" id="loginLink" href="login.html">Team login</a>`);
 getSession().then(s => { if (s) { const l = $("#loginLink"); l.textContent = "Open my dashboard"; l.href = ["admin", "coordinator"].includes(s.profile.role) ? "admin.html" : "member.html"; } }).catch(() => {});
 
 /* ── static text ── */
@@ -121,45 +121,10 @@ setPos(0);
 // autoplay once when scrolled into view
 new IntersectionObserver((en, ob) => { if (en[0].isIntersecting && !matchMedia("(prefers-reduced-motion: reduce)").matches) { play(); ob.disconnect(); } }, { threshold: .5 }).observe(svg);
 
-/* ── progress ── */
-(async () => {
-  let pr;
-  try { pr = await publicProgress(); } catch (e) { $("#progLead").textContent = "Progress data is unavailable right now."; return; }
-  const today = todayISO(), start = pr.start_date;
-  const total = pr.total || 0, done = pr.done || 0, pct = total ? Math.round(done / total * 100) : 0;
-  $("#pct").textContent = pct + "%";
-  $("#ringArc").setAttribute("stroke-dasharray", `${(2 * Math.PI * 94 * pct / 100).toFixed(1)} 999`);
-  const dIn = daysBetween(start, today), wk = Math.floor(dIn / 7) + 1;
-  const ph = PHASES.find(p => wk >= p[2] && wk <= p[3]);
-  const next = GATES.find(g => addDays(start, (g[0] - 1) * 7 + 5) >= today);
-  const thisWeek = (pr.weeks || []).find(w => w.week_no === wk);
-  const stats = [
-    [`${done}/${total}`, "tasks completed"],
-    dIn < 0 ? [`${-dIn} days`, `until week 1 starts (${fmtDate(start)})`] : wk > 16 ? ["Done", "16-week plan finished"] : [`Week ${wk}`, "of 16"],
-    [ph ? ph[0] : dIn < 0 ? "Kick-off" : "Flight", "current phase"],
-    next ? [`${Math.max(0, daysBetween(today, addDays(start, (next[0] - 1) * 7 + 5)))} days`, `to ${next[1]}`] : ["—", "all gates passed"],
-  ];
-  if (thisWeek && wk >= 1 && wk <= 16) stats.push([`${Math.round(thisWeek.done / thisWeek.total * 100)}%`, "of this week's tasks done"]);
-  $("#stats").innerHTML = stats.map(s => `<div class="stat"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join("");
-
-  // gantt
-  const pctW = w => (w - 1) / 16 * 100;
-  let g = PHASES.map(p => `<div class="g-row"><span>${esc(p[0])}</span><div class="g-track"><i class="g-bar" style="left:${pctW(p[2])}%;width:${(p[3] - p[2] + 1) / 16 * 100}%;background:${p[1]}">W${p[2]}–${p[3]}</i></div></div>`).join("");
-  g += `<div class="g-axis"><span></span>${Array.from({ length: 16 }, (_, i) => `<span>${i + 1}</span>`).join("")}</div>`;
-  $("#gantt").innerHTML = g;
-  if (dIn >= 0 && dIn < 112) {
-    const track = $("#gantt .g-track"), grid = $("#gantt");
-    const place = () => { const r = track.getBoundingClientRect(), gr = grid.getBoundingClientRect(); let t = grid.querySelector(".g-today"); if (!t) { t = document.createElement("div"); t.className = "g-today"; grid.appendChild(t); } t.style.left = (r.left - gr.left + r.width * dIn / 112) + "px"; };
-    place(); addEventListener("resize", place);
-  }
-  $("#gates").innerHTML = GATES.map(([w, n]) => { const d = addDays(start, (w - 1) * 7 + 5); return `<div class="gate${d < today ? " done" : ""}"><b>WEEK ${w}</b>${esc(n)}<small>${d < today ? "✓ " : "Planned "}${fmtDate(d, { day: "numeric", month: "short", year: "numeric" })}</small></div>`; }).join("");
-})();
-
 /* ── team ── */
 Promise.all([publicTeam(), listSlots().catch(() => [])]).then(([rows, slots]) => {
   applySlots(slots);
   const list = rows?.length ? rows : SLOTS.map(s => ({ slot: s.slot, name: s.name, role: s.role }));
-  $("#teamCount").textContent = `${list.length} members`; $("#teamHead").textContent = `${list.length} people, one CanSat`;
   $("#teamGrid").innerHTML = list.map(m => {
     const s = slotInfo(m.slot), ini = String(m.name || "?").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
     return `<div class="tcard"><div class="avatar" style="background:${s.color}">${m.photo_url ? `<img src="${esc(m.photo_url)}" alt="">` : esc(ini)}</div><h4>${esc(m.name)}</h4><p>${esc(m.role)}</p><p style="margin-top:8px"><span class="tag">${esc(s.subsystem || m.slot)}</span></p></div>`;

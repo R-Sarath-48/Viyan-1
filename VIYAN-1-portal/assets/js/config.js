@@ -37,8 +37,7 @@ export const SITE = {
   },
   // Draft story — replace with your team's own words.
   story: [
-    "VIYAN-1 began with seven students and one question: what would it take to build a CanSat that keeps working when things go wrong?",
-    "We are first-time CanSat builders, so we planned for failure from day one. Every subsystem has an owner, every risk has a test, and every week ends with something shown working — not just described.",
+    "We are first-time CanSat builders in our college SRIT, so we planned for failure from day one. Every subsystem has an owner, every risk has a test, and every week ends with something shown working — not just described.",
     "The name VIYAN is our reminder that the sky is where the work is judged. Follow our progress here as we design, break, fix and fly.",
   ],
   mission:
