@@ -32,12 +32,16 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: meta });
       if (error) return json({ error: error.message }, 400);
       // The signup trigger already made the profile; make sure role/slot are exactly what was asked.
-      await admin.from("profiles").upsert({ id: data.user.id, email, full_name, phone, slot: slot || null, role });
+      const { error: pe } = await admin.from("profiles").upsert({ id: data.user.id, email, full_name, phone, slot: slot || null, role });
+      if (pe) return json({ error: "Account made, but role/slot not saved: " + pe.message }, 500);
       return json({ ok: true, created: true });
     }
     const site = env("SITE_URL").replace(/\/$/, "");
-    const { error } = await admin.auth.admin.inviteUserByEmail(email, { data: meta, redirectTo: site ? `${site}/login.html` : undefined });
+    const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { data: meta, redirectTo: site ? `${site}/login.html` : undefined });
     if (error) return json({ error: error.message }, 400);
+    // New accounts start as plain members, so set the role and slot the admin chose.
+    const { error: pe } = await admin.from("profiles").upsert({ id: data.user.id, email, full_name, phone, slot: slot || null, role });
+    if (pe) return json({ error: "Account made, but role/slot not saved: " + pe.message }, 500);
     return json({ ok: true, invited: true });
   } catch (e) { return json({ error: String(e) }, 500); }
 });
