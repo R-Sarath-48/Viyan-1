@@ -1,7 +1,7 @@
 // VIYAN-1 — copy uploads and tracker data to Google Drive.
 //
-// Files go into the Drive of the Google account that created GOOGLE_REFRESH_TOKEN (the team lead's, e.g. mrsarath1311@gmail.com),
-// in a folder "VIYAN-1 Portal" that is shared as Editor with everyone in DRIVE_SHARE_WITH (e.g. sharunsparkz@gmail.com).
+// Files go into the Drive of the Google account that created GOOGLE_REFRESH_TOKEN (the team lead's, e.g. lead@example.com),
+// in a folder "VIYAN-1 Portal" that is shared as Editor with everyone in DRIVE_SHARE_WITH (e.g. member@example.com).
 //
 //   VIYAN-1 Portal/
 //     Uploads/Week 03/P1 – Bhuvi/2027-01-20 Antenna test – photo.jpg   ← every proof file, with task details in the description
