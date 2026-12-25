@@ -99,12 +99,12 @@ $$ select coalesce((select role = 'admin' from profiles where id = auth.uid()), 
 -- New auth user → profile row
 create or replace function public.handle_new_user() returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- Never trust role or slot from sign-up data: the person signing up controls it.
   insert into profiles (id, email, full_name, phone, slot, role)
   values (new.id, new.email,
           coalesce(new.raw_user_meta_data->>'full_name', ''),
           coalesce(new.raw_user_meta_data->>'phone', ''),
-          nullif(new.raw_user_meta_data->>'slot', ''),
-          coalesce(nullif(new.raw_user_meta_data->>'role', ''), 'member'))
+          null, 'member')
   on conflict (id) do nothing;
   return new;
 end $$;
