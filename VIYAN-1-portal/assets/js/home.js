@@ -119,7 +119,7 @@ $("#marks").addEventListener("keydown", e => { const g = e.target.closest(".ph")
 $("#tPills").onclick = e => { const x = e.target.closest("button"); if (x) jump(+x.dataset.k); };
 setPos(0);
 // autoplay once when scrolled into view
-new IntersectionObserver((en, ob) => { if (en[0].isIntersecting && !matchMedia("(prefers-reduced-motion: reduce)").matches) { play(); ob.disconnect(); } }, { threshold: .5 }).observe(svg);
+new IntersectionObserver((en, ob) => { if (en[0].isIntersecting && !matchMedia("(prefers-reduced-motion: reduce)").matches && !document.documentElement.classList.contains("no-fx")) { play(); ob.disconnect(); } }, { threshold: .5 }).observe(svg);
 
 /* ── team ── */
 Promise.all([publicTeam(), listSlots().catch(() => [])]).then(([rows, slots]) => {

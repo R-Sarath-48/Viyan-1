@@ -1,0 +1,120 @@
+/* VIYAN-1 animations. All decoration lives here and in assets/js/fx.js.
+   "no-fx" on <html> (the ✦ button, or the device's reduced-motion setting) turns everything off. */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+::view-transition-old(root){animation:vt-out .22s ease-in both}
+::view-transition-new(root){animation:vt-in .38s ease-out both}
+@keyframes vt-out{to{opacity:0;transform:translateY(-14px)}}
+@keyframes vt-in{from{opacity:0;transform:translateY(18px)}}
+html.no-fx *,html.no-fx *::before,html.no-fx *::after{animation:none!important;transition:none!important}
+html.no-fx::view-transition-old(root),html.no-fx::view-transition-new(root){animation:none!important}
+
+/* sky */
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(38% 34% at 74% 24%,rgb(124 92 246/.2),transparent 70%),radial-gradient(34% 32% at 20% 74%,rgb(45 212 191/.13),transparent 70%),radial-gradient(26% 24% at 46% 40%,rgb(91 124 255/.12),transparent 70%);animation:nebula 38s ease-in-out infinite alternate}
+@keyframes nebula{to{transform:translate(5%,-4%) rotate(9deg) scale(1.1)}}
+.shoot{position:fixed;z-index:-1;width:150px;height:2px;border-radius:2px;pointer-events:none;background:linear-gradient(90deg,transparent,#dfe7ff);transform:rotate(var(--a)) translateX(0);opacity:0;animation:shoot 1.15s ease-out forwards}
+@keyframes shoot{15%{opacity:.95}100%{opacity:0;transform:rotate(var(--a)) translateX(520px)}}
+.fx-toggle{position:fixed;left:12px;bottom:12px;z-index:40;width:38px;height:38px;border-radius:50%;border:1px solid var(--line2);background:rgb(14 20 40/.85);color:var(--glow);font-size:17px;line-height:1}
+.fx-toggle[aria-pressed=false]{color:var(--dim)}
+.fx-toggle:hover{border-color:var(--glow)}
+.fx-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:45;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#5b7cff,#a78bfa,#5eead4);pointer-events:none}
+
+/* brand, buttons, tabs */
+.brand img{transition:transform .8s cubic-bezier(.2,.9,.3,1.2)}
+.brand:hover img{transform:rotate(360deg) scale(1.08)}
+.btn{position:relative;overflow:hidden;transition:transform .16s,border-color .16s,box-shadow .2s,filter .2s}
+.btn:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 8px 20px rgb(60 90 220/.25)}
+.btn:not(:disabled):active{transform:translateY(0) scale(.97)}
+.btn.pri::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgb(255 255 255/.38) 50%,transparent 65%);transform:translateX(-110%);animation:shine 5.5s ease-in-out infinite;pointer-events:none}
+@keyframes shine{0%,72%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
+.ripple{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:rgb(255 255 255/.4);pointer-events:none;animation:ripple .6s ease-out forwards}
+@keyframes ripple{to{transform:scale(26);opacity:0}}
+.tabs button{position:relative;transition:color .2s}
+.tabs button::after{content:"";position:absolute;left:14px;right:14px;bottom:-2px;height:2px;background:var(--glow);box-shadow:0 0 10px var(--glow);transform:scaleX(0);transition:transform .25s}
+.tabs button:hover::after{transform:scaleX(.5)}.tabs button[aria-selected=true]::after{transform:none;animation:grow-x .35s ease-out}
+@keyframes grow-x{from{transform:scaleX(0)}}
+
+/* cards */
+.card,.tile,.task,.pillar,.tcard,.plot,.flag{position:relative;transition:border-color .2s,transform .2s,box-shadow .25s}
+.card::after,.tile::after,.task::after,.pillar::after,.tcard::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),rgb(124 156 255/.13),transparent 70%)}
+@media(hover:hover){
+  .card:hover::after,.tile:hover::after,.task:hover::after,.pillar:hover::after,.tcard:hover::after{opacity:1}
+  .tile:hover,.pillar:hover,.tcard:hover{transform:translateY(-4px);border-color:var(--line2);box-shadow:0 14px 30px rgb(0 0 0/.35)}
+  .task:hover{transform:translateX(3px)}
+}
+.app-head h1,.app-head .eyebrow{animation:rise .5s ease-out both}
+.tile{animation:pop .45s cubic-bezier(.2,.9,.3,1.25) backwards}
+.tile:nth-child(2){animation-delay:.06s}.tile:nth-child(3){animation-delay:.12s}.tile:nth-child(4){animation-delay:.18s}.tile:nth-child(5){animation-delay:.24s}.tile:nth-child(6){animation-delay:.3s}
+#tiles.seen .tile{animation:none}
+@keyframes pop{from{opacity:0;transform:scale(.88) translateY(10px)}}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+.enter>*,.enter .task,.enter .flag,.enter .tbl tbody tr{animation:rise .42s ease-out backwards}
+.enter .task:nth-child(2),.enter .tbl tr:nth-child(2),.enter .flag:nth-child(2),.enter>:nth-child(2){animation-delay:.05s}
+.enter .task:nth-child(3),.enter .tbl tr:nth-child(3),.enter .flag:nth-child(3),.enter>:nth-child(3){animation-delay:.1s}
+.enter .task:nth-child(4),.enter .tbl tr:nth-child(4),.enter .flag:nth-child(4),.enter>:nth-child(4){animation-delay:.15s}
+.enter .task:nth-child(5),.enter .tbl tr:nth-child(5),.enter .flag:nth-child(5),.enter>:nth-child(5){animation-delay:.2s}
+.enter .task:nth-child(n+6),.enter .tbl tr:nth-child(n+6),.enter .flag:nth-child(n+6),.enter>:nth-child(n+6){animation-delay:.25s}
+.enter .bar i{transform-origin:0 50%;animation:grow-x .8s .25s cubic-bezier(.2,.8,.2,1) backwards}
+.enter .plot path{stroke-dasharray:1;animation:draw 1.6s ease-out backwards}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.bar i{background-size:200% 100%;background-image:linear-gradient(90deg,#5b7cff,#5eead4,#5b7cff);animation:flow 5s linear infinite}
+@keyframes flow{to{background-position:-200% 0}}
+.flag .ic.overdue,.pill.late{animation:pulse 2.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 5px rgb(251 113 133/.16)}}
+.notice.pinned b{animation:glow 3s ease-in-out infinite}
+@keyframes glow{50%{text-shadow:0 0 14px rgb(94 234 212/.65)}}
+.task.flash{animation:flash 1.1s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 0 var(--glow)}30%{box-shadow:0 0 0 3px var(--glow),0 0 34px rgb(94 234 212/.4)}100%{box-shadow:0 0 0 0 transparent}}
+.step input:checked{animation:tick .35s cubic-bezier(.2,.9,.3,1.6)}
+@keyframes tick{0%{transform:scale(.6)}60%{transform:scale(1.3)}}
+.task .edit{animation:rise .25s ease-out}
+.verdict.shake{animation:shake .5s}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.verdict.go{animation:go-glow 2.6s ease-in-out infinite}
+@keyframes go-glow{50%{box-shadow:0 0 30px rgb(52 211 153/.32)}}
+.modal{animation:fade .18s ease-out}.modal .box{animation:pop .3s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes fade{from{opacity:0}}
+.toast{animation:toast .35s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes toast{from{opacity:0;transform:translate(-50%,24px)}}
+
+/* loading: shown only while a page has nothing to display yet */
+#panel:empty{min-height:190px;display:grid;place-items:center;align-content:center;gap:14px}
+#panel:empty::before{content:"";width:58px;height:58px;border-radius:50%;border:2px dashed rgb(124 156 255/.4);border-top:3px solid var(--glow);animation:spin 1.1s linear infinite}
+#panel:empty::after{content:"Loading mission data…";font:500 13px var(--mono);color:var(--mut)}
+
+/* rocket and CanSat */
+.fx-rocket{position:fixed;left:var(--x);bottom:-190px;width:64px;z-index:55;pointer-events:none;animation:launch 2.5s cubic-bezier(.55,.05,.85,.5) forwards}
+.fx-rocket svg{display:block;width:100%;overflow:visible}
+@keyframes launch{0%{transform:translate(0,0)}14%{transform:translate(-2px,-90px)}20%{transform:translate(2px,-96px)}26%{transform:translate(-1px,-104px)}100%{transform:translate(0,calc(-100vh - 480px))}}
+.fx-rocket .flame{transform-origin:32px 98px;animation:flame .16s ease-in-out infinite alternate}
+@keyframes flame{to{transform:scaleY(1.35) scaleX(.86)}}
+.fx-cansat{position:fixed;right:14px;top:84px;width:44px;z-index:20;pointer-events:none;display:none}
+@media(min-width:1340px){.fx-cansat{display:block}}
+.fx-cansat svg{display:block;width:100%;overflow:visible;transform-origin:50% 0;animation:sway 3.4s ease-in-out infinite alternate}
+@keyframes sway{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
+.fx-cansat .c1,.fx-cansat .c2{transition:transform .5s cubic-bezier(.2,.9,.3,1.4),opacity .3s;transform-origin:22px 46px}
+.fx-cansat .c2{transform:scale(.2);opacity:0}.fx-cansat.two .c2{transform:none;opacity:1}.fx-cansat.two .c1{transform:scale(.3);opacity:0}
+.fx-cansat .beacon{opacity:0}.fx-cansat.land .beacon{animation:beacon 1.3s ease-out infinite}.fx-cansat.land .c2{opacity:0;transform:scale(.4)}.fx-cansat.land svg{animation:none}
+@keyframes beacon{0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(2.4)}}
+.fx-cansat .beacon{transform-origin:22px 58px}
+.fx-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:58;pointer-events:none}
+
+/* homepage */
+.hero h1{background-image:linear-gradient(100deg,#fff 0 40%,#5eead4 48%,#a78bfa 54%,#b9c6ff 62% 100%);background-size:260% 100%;animation:title-in .9s cubic-bezier(.2,.8,.2,1) both,sheen 8s 1.2s ease-in-out infinite}
+@keyframes title-in{from{opacity:0;transform:translateY(34px) scale(.96);filter:blur(12px)}}
+@keyframes sheen{0%,40%{background-position:100% 0}100%{background-position:-60% 0}}
+.hero .eyebrow,.hero .sub,.hero .motto,.hero .tagline,.hero .cta{animation:rise .7s ease-out backwards}
+.hero .sub{animation-delay:.25s}.hero .motto{animation-delay:.4s}.hero .tagline{animation-delay:.55s}.hero .cta{animation-delay:.7s}
+.emblem-stage{transition:transform .25s ease-out;transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.emblem-stage::before{content:"";position:absolute;inset:14%;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 78%,rgb(94 234 212/.3));animation:spin 5s linear infinite}
+.reveal{opacity:0;transform:translateY(34px);transition:opacity .7s var(--d,0s) ease-out,transform .7s var(--d,0s) cubic-bezier(.2,.8,.2,1)}
+.reveal.in{opacity:1;transform:none}
+.viyan-word .w{background-size:100% 200%;animation:tamil 7s ease-in-out infinite alternate}
+@keyframes tamil{to{background-position:0 60%}}
+.avatar{transition:transform .5s cubic-bezier(.2,.9,.3,1.3)}.tcard:hover .avatar{transform:rotate(8deg) scale(1.1)}
+.traj-svg .ph.on .dot{animation:dot 1.4s ease-in-out infinite}
+@keyframes dot{50%{stroke:#5eead4;stroke-width:6}}
+.auth .box{animation:pop .55s cubic-bezier(.2,.9,.3,1.15) both}
+.auth img{animation:float 6s ease-in-out infinite}
+.auth .err:not(:empty){animation:shake .45s}
+@media(max-width:640px){.fx-rocket{width:48px}}
+@media print{.reveal{opacity:1!important;transform:none!important}.fx-toggle,.fx-progress,.fx-cansat,.fx-rocket,.fx-canvas,.shoot,body::before{display:none!important}}

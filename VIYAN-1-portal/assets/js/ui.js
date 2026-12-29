@@ -28,7 +28,7 @@ export function demoBanner() {
 
 export function starfield() {
   const c = document.createElement("canvas"); c.id = "stars"; document.body.prepend(c);
-  const x = c.getContext("2d"); let W, H, stars = [];
+  const x = c.getContext("2d"); let W, H, stars = [], idle = false;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function size() {
     W = c.width = innerWidth * devicePixelRatio; H = c.height = innerHeight * devicePixelRatio;
@@ -42,9 +42,10 @@ export function starfield() {
     const g2 = x.createRadialGradient(W * .1, H * .9, 0, W * .1, H * .9, W * .6); g2.addColorStop(0, "rgba(20,184,166,.08)"); g2.addColorStop(1, "rgba(0,0,0,0)");
     x.fillStyle = g2; x.fillRect(0, 0, W, H);
     for (const s of stars) { s.p += s.s; x.globalAlpha = .35 + .65 * Math.abs(Math.sin(s.p)); x.fillStyle = "#fff"; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 6.28); x.fill(); }
-    x.globalAlpha = 1; if (!reduce) requestAnimationFrame(draw);
+    x.globalAlpha = 1; if (!reduce && !document.documentElement.classList.contains("no-fx")) requestAnimationFrame(draw); else idle = true;
   }
-  size(); addEventListener("resize", size); draw();
+  size(); addEventListener("resize", () => { size(); if (idle) draw(); }); draw();
+  addEventListener("viyan:motion", () => { if (idle) { idle = false; draw(); } });
 }
 
 export function nav(right = "") {
