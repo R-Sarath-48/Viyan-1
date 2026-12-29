@@ -9,7 +9,7 @@ const session = await getSession();
 if (!session) { location.replace("login.html"); throw new Error("Not signed in"); }
 const me = session.profile;
 const staff = ["admin", "coordinator"].includes(me.role);
-nav(`${staff ? `<a class="btn sm" href="admin.html">Team dashboard</a>` : ""}${me.slot ? `<a class="btn sm" href="member.html">My tasks</a>` : ""}<a href="index.html" class="hide-sm">Homepage</a><button class="btn sm ghost" id="out">Log out</button>`);
+nav(`${staff ? `<a class="btn sm" href="admin.html">Team dashboard</a>` : ""}${me.slot ? `<a class="btn sm" href="member.html">My tasks</a>` : ""}<a class="btn sm" href="hub.html">Team hub</a><a href="index.html" class="hide-sm">Homepage</a><button class="btn sm ghost" id="out">Log out</button>`);
 $("#out").onclick = async () => { await signOut(); location.href = "login.html"; };
 
 const TOK = "viyan-gh-token";

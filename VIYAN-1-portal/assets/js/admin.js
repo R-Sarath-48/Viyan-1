@@ -1,7 +1,7 @@
 import { isDemo, getSession, signOut, listTasks, getSettings, saveSettings, listProfiles, updateProfile, inviteMember, deleteMember, listSlots, updateSlot, createSlot, deleteSlot,
   recentUpdates, deleteUpdates, slotActivity, shiftPlan, alertLog, logAlert, sendAlert, createTask, updateTask, deleteTask, todayISO, STATUSES, DEFAULT_SETTINGS, driveCopy } from "./api.js";
 import { SLOTS, PLAN_SLOTS, applySlots, SUBSYSTEMS, PHASES, GATES, WEEKS, addDays } from "./roadmap.js";
-import { $, $$, esc, fmtDate, fmtWhen, isLate, isOpen, slotInfo, starfield, nav, demoBanner, toast, daysBetween, bottlenecks, fillTemplate, waNumber, statusLabel, ask } from "./ui.js";
+import { $, $$, esc, fmtDate, fmtWhen, isLate, isOpen, slotInfo, starfield, nav, demoBanner, toast, daysBetween, bottlenecks, fillTemplate, waNumber, statusLabel, ask, copyText } from "./ui.js";
 import { taskHTML, wireTasks } from "./tasks.js";
 
 starfield(); demoBanner();
@@ -10,13 +10,13 @@ if (!session) { location.replace("login.html"); throw new Error("Not signed in")
 const me = session.profile;
 if (!["admin", "coordinator"].includes(me.role)) { location.replace("member.html"); throw new Error("Not staff"); }
 const isAdmin = me.role === "admin";
-nav(`${me.slot ? `<a class="btn sm" href="member.html">My tasks</a>` : ""}<a class="btn sm" href="github.html">GitHub</a><a href="index.html" class="hide-sm">Homepage</a><button class="btn sm ghost" id="out">Log out</button>`);
+nav(`${me.slot ? `<a class="btn sm" href="member.html">My tasks</a>` : ""}<a class="btn sm" href="hub.html">Team hub</a><a class="btn sm" href="github.html">GitHub</a><a href="index.html" class="hide-sm">Homepage</a><button class="btn sm ghost" id="out">Log out</button>`);
 $("#out").onclick = async () => { await signOut(); location.href = "login.html"; };
 $("#roleLine").textContent = isAdmin ? `Admin · ${me.full_name || "Team lead"}` : `Project coordinator (co-admin) · ${me.full_name || ""}`;
 $("#dateLine").textContent = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
 
 let tasks = [], people = [], slots = [], settings = { ...DEFAULT_SETTINGS }, activity = {}, updates = [], alerts = [], flags = [];
-let tab = "overview", f = { week: "", slot: "", status: "open", kind: "" }, repWeek = 0;
+let tab = "overview", f = { week: "", slot: "", status: "open", kind: "", q: "" }, repWeek = 0;
 const today = todayISO();
 const curWeek = () => Math.min(16, Math.max(1, Math.floor(daysBetween(settings.start_date, today) / 7) + 1));
 const nameOf = slot => people.find(p => p.slot === slot)?.full_name || slots.find(s => s.slot === slot)?.default_name || slotInfo(slot).name;
@@ -35,7 +35,7 @@ $("#refresh").onclick = () => load().then(() => toast("Updated"));
 const TABS = () => [
   ["overview", "Overview", new Set(flags.map(f => f.slot)).size],
   ["review", "Review queue", tasks.filter(t => t.status === "review").length],
-  ["tasks", "Tasks"], ["report", "Weekly report"], ["timeline", "Timeline"], ["team", "Team"], ["drive", "Google Drive"], ["alerts", "Alerts" + (isAdmin ? " & settings" : "")],
+  ["standup", "Standup"], ["tasks", "Tasks"], ["report", "Weekly report"], ["timeline", "Timeline"], ["team", "Team"], ["drive", "Google Drive"], ["alerts", "Alerts" + (isAdmin ? " & settings" : "")],
 ];
 
 function tiles() {
@@ -52,7 +52,7 @@ function tiles() {
 function render() {
   tiles();
   $("#tabs").innerHTML = TABS().map(([k, l, n]) => `<button role="tab" data-t="${k}" aria-selected="${tab === k}">${l}${n ? `<span class="ct">${n}</span>` : ""}</button>`).join("");
-  ({ overview, review, tasksTab, report, timeline, team, alertsTab, driveTab })[{ tasks: "tasksTab", alerts: "alertsTab", drive: "driveTab" }[tab] || tab]();
+  ({ overview, review, standup, tasksTab, report, timeline, team, alertsTab, driveTab })[{ tasks: "tasksTab", alerts: "alertsTab", drive: "driveTab" }[tab] || tab]();
 }
 $("#tabs").onclick = e => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; render(); } };
 
@@ -112,9 +112,22 @@ function review() {
   $("#panel").innerHTML = rv.length ? `<p class="muted">Weekly deliverables submitted by members. Approve to mark them done, or send them back with a note.</p><div class="tasks" id="tl">${rv.map(t => taskHTML(t, { staff: true, showOwner: true, people })).join("")}</div>` : `<div class="empty">Nothing waiting for review.</div>`;
 }
 
+/* ───────────── STANDUP ───────────── */
+function standup() {
+  const prev = addDays(today, new Date(today + "T00:00:00Z").getUTCDay() === 1 ? -2 : -1); // on Monday look back to Saturday
+  const dayOf = iso => iso ? new Date(new Date(iso) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) : "";
+  const rows = SLOTS.map(s => { const m = tasks.filter(t => t.slot === s.slot); return { s, done: m.filter(t => t.status === "done" && dayOf(t.completed_at) >= prev), now: m.filter(t => isOpen(t) && t.due_date === today), late: m.filter(t => isLate(t)), blocked: m.filter(t => t.status === "blocked") }; });
+  const li = (a, f = t => esc(t.title)) => a.length ? `<ul>${a.slice(0, 5).map(t => `<li>${f(t)}</li>`).join("")}${a.length > 5 ? `<li class="dim">and ${a.length - 5} more</li>` : ""}</ul>` : `<span class="dim">—</span>`;
+  const text = `VIYAN-1 standup, ${fmtDate(today, { weekday: "short", day: "numeric", month: "short" })}\n` + rows.map(r => `\n*${nameOf(r.s.slot)}* (${r.s.slot})\n` + ([...r.now.map(t => `- Today: ${t.title}`), ...r.blocked.map(t => `- Blocked: ${t.title}${t.note ? ` (${t.note})` : ""}`), ...(r.late.length ? [`- Overdue: ${r.late.length}`] : [])].join("\n") || "- Nothing due today")).join("\n");
+  $("#panel").innerHTML = `<div class="toolbar no-print"><p class="muted" style="margin:0;flex:1">For the 15-minute morning meeting. “Finished” counts from ${fmtDate(prev, { weekday: "long" })}.</p><button class="btn" id="suCopy">Copy for team chat</button><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">Share on WhatsApp</a></div>
+    <div class="tbl-wrap"><table class="tbl standup"><thead><tr><th>Member</th><th>Finished</th><th>Today</th><th>Blocked</th><th>Overdue</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(nameOf(r.s.slot))}</b><br><small class="dim">${r.s.slot} · ${esc(r.s.subsystem)}</small></td><td>${li(r.done)}</td><td>${li(r.now)}</td><td>${li(r.blocked, t => `${esc(t.title)}${t.note ? `<br><span class="b-warn">${esc(t.note)}</span>` : ""}`)}</td><td>${li(r.late)}</td></tr>`).join("")}</tbody></table></div>`;
+  $("#suCopy").onclick = () => copyText(text, "Standup copied");
+}
+
 /* ───────────── TASKS ───────────── */
 function tasksTab() {
-  const list = tasks.filter(t => (!f.week || t.week_no === +f.week) && (!f.slot || t.slot === f.slot) && (!f.kind || t.kind === f.kind)
+  const words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = tasks.filter(t => words.every(w => `${t.title} ${t.description || ""} ${t.note || ""}`.toLowerCase().includes(w)) && (!f.week || t.week_no === +f.week) && (!f.slot || t.slot === f.slot) && (!f.kind || t.kind === f.kind)
     && (f.status === "" || (f.status === "open" ? isOpen(t) : f.status === "late" ? isLate(t) : t.status === f.status)));
   const shown = list.slice(0, 150);
   $("#panel").innerHTML = `<div class="toolbar">
@@ -122,11 +135,12 @@ function tasksTab() {
     <label class="field">Member<select id="fs"><option value="">Everyone</option>${SLOTS.map(s => `<option value="${s.slot}"${f.slot === s.slot ? " selected" : ""}>${esc(nameOf(s.slot))}</option>`).join("")}</select></label>
     <label class="field">Status<select id="fst">${[["", "Any"], ["open", "Not done"], ["late", "Overdue"], ...STATUSES].map(([v, l]) => `<option value="${v}"${f.status === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
     <label class="field">Type<select id="fk"><option value="">Daily + weekly</option><option value="daily"${f.kind === "daily" ? " selected" : ""}>Daily</option><option value="weekly"${f.kind === "weekly" ? " selected" : ""}>Weekly deliverables</option></select></label>
+    <label class="field">Search<input type="search" id="fq" value="${esc(f.q)}" placeholder="Type and press Enter"></label>
     <button class="btn pri" id="newT" style="margin-left:auto">+ New task</button></div>
     <p class="muted" style="font-size:13px">${list.length} task(s)${list.length > 150 ? " — showing the first 150, narrow the filters to see more" : ""}</p>
     <div class="tasks" id="tl">${shown.map(t => taskHTML(t, { staff: true, showOwner: true, people })).join("") || `<div class="empty">No tasks match.</div>`}</div>`;
   const bind = (id, k) => $(id).onchange = e => { f[k] = e.target.value; render(); };
-  bind("#fw", "week"); bind("#fs", "slot"); bind("#fst", "status"); bind("#fk", "kind");
+  bind("#fw", "week"); bind("#fs", "slot"); bind("#fst", "status"); bind("#fk", "kind"); bind("#fq", "q");
   $("#newT").onclick = () => editTask(null);
 }
 function editTask(t) {

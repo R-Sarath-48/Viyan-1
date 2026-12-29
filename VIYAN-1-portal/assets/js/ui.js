@@ -14,6 +14,7 @@ export const isLate = (t, today = todayISO()) => isOpen(t) && t.status !== "revi
 export function weekOf(dateISO, start) { return Math.floor(daysBetween(start, dateISO) / 7) + 1; }
 
 export function toast(msg, ms = 3800) {
+  document.querySelectorAll(".toast").forEach(x => x.remove());
   const e = document.createElement("div"); e.className = "toast"; e.setAttribute("role", "status"); e.textContent = msg;
   document.body.appendChild(e); setTimeout(() => e.remove(), ms);
 }
@@ -96,3 +97,14 @@ export function ask({ title, text = "", input = false, value = "", ok = "OK", da
     m.onkeydown = e => { if (e.key === "Escape") { e.stopPropagation(); done(input ? null : false); } };
   });
 }
+
+export async function copyText(text, ok = "Copied") {
+  try { await navigator.clipboard.writeText(text); toast(ok); }
+  catch { await ask({ title: "Copy this text", input: true, value: text, ok: "Done" }); }
+}
+export function download(name, text, type = "text/plain") {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+export const noticeHTML = h => `<div class="notice${h.data.pinned ? " pinned" : ""}"><b>${h.data.pinned ? "📌 " : ""}${esc(h.data.title)}</b>${h.data.text ? `<p>${esc(h.data.text)}</p>` : ""}<small class="dim">${esc(h.updated_name)} · ${fmtWhen(h.updated_at)}</small></div>`;
+export const sortNotices = l => l.slice().sort((a, b) => (b.data.pinned ? 1 : 0) - (a.data.pinned ? 1 : 0) || b.created_at.localeCompare(a.created_at));

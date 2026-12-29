@@ -2,6 +2,22 @@
 import { STATUSES, updateTask, uploadProof, proofLink, todayISO } from "./api.js";
 import { esc, fmtDate, isLate, slotInfo, toast, daysBetween, ask } from "./ui.js";
 
+// Descriptions written as "1. step / 2. step / End-of-day result: …" become a tick list.
+// Ticks are a personal aid, remembered only in this browser. The task status is what the team lead sees.
+const tickKey = id => `viyan-steps-${id}`;
+function ticks(id) { try { return JSON.parse(localStorage.getItem(tickKey(id)) || "[]"); } catch { return []; } }
+function setTick(id, i, on) { const s = new Set(ticks(id)); on ? s.add(i) : s.delete(i); try { localStorage.setItem(tickKey(id), JSON.stringify([...s])); } catch {} }
+function descHTML(t) {
+  const lines = String(t.description || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return "";
+  const on = ticks(t.id); let n = 0;
+  return `<div class="desc">${lines.map(l => {
+    const step = l.match(/^\d+\.\s+(.*)/), res = l.match(/^(End-of-day result|Approve only if):\s*(.*)/i);
+    if (step) { const i = n++; return `<label class="step"><input type="checkbox" data-step="${i}"${on.includes(i) ? " checked" : ""}><span>${esc(step[1])}</span></label>`; }
+    return res ? `<div class="result"><b>${esc(res[1])}:</b> ${esc(res[2])}</div>` : `<div>${esc(l)}</div>`;
+  }).join("")}</div>`;
+}
+
 export function taskHTML(t, { staff = false, showOwner = false, people = [] } = {}) {
   const late = isLate(t), today = todayISO();
   const opts = STATUSES.filter(([v]) => staff || t.kind !== "weekly" || v !== "done" || t.status === "done");
@@ -18,7 +34,7 @@ export function taskHTML(t, { staff = false, showOwner = false, people = [] } = 
       ${owner ? `<span>· <b style="color:var(--ink)">${esc(owner)}</b></span>` : ""}
       ${(t.proof_urls || []).length ? `<span>· 📎 ${(t.proof_urls || []).length}</span>` : ""}
     </div>
-    ${t.description ? `<div class="desc">${esc(t.description)}</div>` : ""}
+    ${descHTML(t)}
     ${t.note ? `<div class="note">${t.status === "blocked" ? "<b style='color:var(--bad)'>Blocker:</b> " : ""}${esc(t.note)}</div>` : ""}
   </div>
   <div class="side">
@@ -47,6 +63,7 @@ export function wireTasks(root, { getTask, me, onChange, onEdit, staff = false }
   root.addEventListener("change", async e => {
     const card = e.target.closest(".task"); if (!card) return;
     const t = getTask(+card.dataset.id);
+    if (e.target.dataset.step) { setTick(t.id, +e.target.dataset.step, e.target.checked); return; }
     if (e.target.dataset.act === "status") {
       const status = e.target.value; let note = t.note || "";
       if (status === "blocked") {

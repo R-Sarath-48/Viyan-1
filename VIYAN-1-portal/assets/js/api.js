@@ -273,3 +273,31 @@ export async function driveCopy(body) {
   const c = await client(); const { data, error } = await c.functions.invoke("drive-sync", { body });
   if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || error.message); return data;
 }
+
+/* ───────────────────────── Team hub (notices, compliance, mass, parts, tests, go/no-go) ───────────────────────── */
+export const HUB_SQL = "supabase/migration-2026-12-team-hub.sql";
+const hubErr = e => ["42P01", "PGRST205"].includes(e.code) ? Object.assign(new Error("The Team hub table isn't set up yet"), { setup: true }) : new Error(e.code === "42501" ? "You don't have permission for this" : e.message);
+export async function listHub(kind) {
+  if (isDemo) return (demoLoad().hub || []).filter(h => !kind || h.kind === kind).slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const c = await client(); let q = c.from("hub_items").select("*").order("created_at", { ascending: false }).limit(1000);
+  if (kind) q = q.eq("kind", kind);
+  const { data, error } = await q; if (error) throw hubErr(error); return data;
+}
+// Give an id to edit an entry, or a fixed ref (such as "R01") to create-or-update the entry for that item
+export async function saveHub({ id, kind, ref, data }, me) {
+  if (isDemo) {
+    const d = demoLoad(); d.hub ||= []; const now = new Date().toISOString();
+    let h = d.hub.find(x => id ? x.id === id : ref && x.kind === kind && x.ref === ref);
+    if (!h) { h = { id: Date.now() + Math.random(), kind, ref: ref || String(Math.random()), created_by: me?.id, created_at: now }; d.hub.push(h); }
+    Object.assign(h, { data, updated_by: me?.id, updated_name: me?.full_name || "Team member", updated_at: now }); demoSave(); return h;
+  }
+  const c = await client(), t = c.from("hub_items");
+  const { data: row, error } = await (id ? t.update({ data }).eq("id", id) : ref ? t.upsert({ kind, ref, data }, { onConflict: "kind,ref" }) : t.insert({ kind, data })).select().single();
+  if (error) throw hubErr(error); return row;
+}
+export async function deleteHub({ id, kind }) {
+  if (isDemo) { const d = demoLoad(); d.hub = (d.hub || []).filter(h => id ? h.id !== id : h.kind !== kind); demoSave(); return; }
+  const c = await client(); const q = c.from("hub_items").delete({ count: "exact" });
+  const { error, count } = await (id ? q.eq("id", id) : q.eq("kind", kind));
+  if (error) throw hubErr(error); if (id && !count) throw new Error("Only the person who added this, or the team lead, can delete it");
+}
